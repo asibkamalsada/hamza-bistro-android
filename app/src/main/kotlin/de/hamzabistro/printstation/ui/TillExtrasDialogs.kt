@@ -11,6 +11,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -25,10 +26,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -41,16 +40,17 @@ import de.hamzabistro.printstation.core.TillExtras
 // 20261128210000_counter_free_lines): "Freier Betrag" and "Pfand zurück",
 // beside where it is eaten, over the basket.
 
-/** "+", as big as the bin beside it: a menu of the two. */
+/** One button where the bin was: a free amount, Pfand back, and everything out again (asked first). */
 @Composable
-internal fun TillExtraMenu(enabled: Boolean, onAdd: (BasketLine) -> Unit) {
+internal fun TillBasketMenu(enabled: Boolean, canClear: Boolean, onAdd: (BasketLine) -> Unit, onClear: () -> Unit) {
     var open by remember { mutableStateOf(false) }
     var free by rememberSaveable { mutableStateOf(false) }
     var pfand by rememberSaveable { mutableStateOf(false) }
+    var clearing by remember { mutableStateOf(false) }
     val words = stringResource(R.string.till_extra)
     Box {
-        IconButton(onClick = { open = true }, enabled = enabled, modifier = Modifier.size(52.dp).semantics { contentDescription = words }) {
-            Text("+", fontSize = 30.sp, fontWeight = FontWeight.Bold)
+        IconButton(onClick = { open = true }, enabled = enabled, modifier = Modifier.size(52.dp)) {
+            Icon(painterResource(R.drawable.ic_menu), contentDescription = words)
         }
         DropdownMenu(expanded = open && enabled, onDismissRequest = { open = false }) {
             DropdownMenuItem(
@@ -67,6 +67,20 @@ internal fun TillExtraMenu(enabled: Boolean, onAdd: (BasketLine) -> Unit) {
                     pfand = true
                 },
             )
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.till_clear), fontSize = 18.sp) },
+                enabled = canClear,
+                onClick = {
+                    open = false
+                    clearing = true
+                },
+            )
+        }
+    }
+    if (clearing && canClear) {
+        AskFirst(stringResource(R.string.till_clear_title), null, stringResource(R.string.till_clear), onDismiss = { clearing = false }) {
+            clearing = false
+            onClear()
         }
     }
     if (free) {
