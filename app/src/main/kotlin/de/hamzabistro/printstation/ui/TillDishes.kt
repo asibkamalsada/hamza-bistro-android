@@ -72,7 +72,7 @@ internal fun TillDishesPane(state: TillState, view: TillView, photos: Map<String
     }
 }
 
-/** Mitnehmen or hier essen, and everything out again. */
+/** Mitnehmen or hier essen; one menu for a free amount, Pfand back (20261128210000) and everything out again. */
 @Composable
 private fun TillWhere(state: TillState, model: TillActions, modifier: Modifier) {
     Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -83,7 +83,8 @@ private fun TillWhere(state: TillState, model: TillActions, modifier: Modifier) 
         ) {
             model.setDineIn(it == 1)
         }
-        EmptyBasketButton(state.lines.isNotEmpty() && !state.busy, model::clear)
+        // Where the bin was, as big: the row and the basket keep their room.
+        TillBasketMenu(!state.busy, canClear = state.lines.isNotEmpty() && !state.busy, onAdd = model::add, onClear = model::clear)
     }
 }
 

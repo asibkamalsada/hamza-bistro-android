@@ -190,6 +190,24 @@ class TillTest {
     }
 
     @Test
+    fun `Pfand back alone is paid out in cash, never by card`() = runTest {
+        till.refresh()
+        till.add(TillExtras.line(TillExtras.pfandBack(25)!!, "Pfand zurück", qty = 6))
+        assertEquals(-150, now.totalCents)
+        till.ringUp()
+        assertEquals(TillStep.PAY, now.step)
+        // The fake takes 0,50 off every basket.
+        assertTrue(now.sale!!.payOut)
+        till.chooseCard()
+        assertEquals(TillStep.PAY, now.step)
+        assertFalse(fake.calls.any { it.startsWith("card") })
+        till.chooseCash()
+        till.cashPaid()
+        assertEquals(TillStep.DONE, now.step)
+        assertEquals(CounterPayment.CASH, now.sale!!.payment)
+    }
+
+    @Test
     fun `a double tap rings up once, pays once`() = runTest {
         till.add(BasketLine(doener, 1))
         val gate = CompletableDeferred<Unit>()

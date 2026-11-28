@@ -82,7 +82,18 @@ private val shots: List<TillShot> by lazy {
         TillShot("24-open-sales-up", f.basket(5).copy(open = f.openSales), act = { onNodeWithText("Ansehen", substring = true).performClick() }),
         TillShot("39-clear", f.basket(5), act = {
             if (it.phone) onNodeWithText("Zur Kasse", substring = true).performClick()
-            onNodeWithContentDescription("Alles löschen").performClick()
+            onNodeWithContentDescription("Freier Betrag, Pfand zurück, löschen").performClick()
+            onNodeWithText("Alles löschen").performClick()
+        }),
+        // Not on the phones: there it never got idle in CI (2026-11-28); the tablets show the same dialog.
+        TillShot("39-free-amount", f.basket(5), on = { !it.phone }, act = {
+            onNodeWithContentDescription("Freier Betrag, Pfand zurück, löschen").performClick()
+            onNodeWithText("Freier Betrag").performClick()
+        }),
+        TillShot("39-pfand-back", f.basket(5), act = {
+            if (it.phone) onNodeWithText("Zur Kasse", substring = true).performClick()
+            onNodeWithContentDescription("Freier Betrag, Pfand zurück, löschen").performClick()
+            onNodeWithText("Pfand zurück").performClick()
         }),
         TillShot("40-options-chosen", f.basket(3), act = {
             onAllNodesWithText("Big Döner").onFirst().performClick()

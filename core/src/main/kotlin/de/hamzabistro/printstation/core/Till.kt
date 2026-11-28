@@ -238,9 +238,9 @@ class Till(
         }
     }
 
-    /** "Karte": the till notes it, then the amount is shown to type into the card app. */
+    /** "Karte": the till notes it, then the amount is shown to type into the card app. Never for Pfand paid out. */
     suspend fun chooseCard() {
-        if (!onSale(TillStep.PAY)) return
+        if (!onSale(TillStep.PAY) || _state.value.sale!!.payOut) return
         val id = _state.value.sale!!.id
         step(unsure = false) { take(backend.cardPending(id, true), TillStep.CARD) }
     }

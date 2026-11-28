@@ -338,6 +338,11 @@ before it is discarded.
   is found again on any device, after a restart too. Not in the drawer on a
   database without the till (`20261123100000_counter_sales` in
   hamza-bistro-web); training only while the server's signing is off.
+  Beside where it is eaten: **Freier Betrag** (a text, up to 20 € for the
+  line, 7 % for food or 19 %) and **Pfand zurück** (bottles counted, 0,25 €
+  or 0,15/0,08 € Mehrweg), each a line of the basket
+  (`20261128210000_counter_free_lines`, core `TillExtras`). A sale of only
+  Pfand back comes to less than zero: one button, *Bar ausgezahlt*, no card.
   Under *Alle* the twelve dishes that sell most stand on top, the rest
   below a line in the card's order; in its category every dish stays where
   it always is. What sells most is worked out on the device once a day from
