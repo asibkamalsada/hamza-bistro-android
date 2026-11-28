@@ -57,6 +57,8 @@ data class BasketLine(
     val options: List<MenuOption> = emptyList(),
     /** "ohne Zwiebeln": at most [PhoneOrders.NOTE_MAX] characters. */
     val note: String = "",
+    /** At the Kasse: a free line or Pfand back, which [dish] only stands for (20261128190000). */
+    val extra: TillExtra? = null,
 ) {
     /** The menu price with the choices, before the deal of the day; the dry run says what it comes to. */
     val unitPrice: Double

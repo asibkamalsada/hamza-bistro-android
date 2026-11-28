@@ -64,6 +64,8 @@ data class CounterLine(
     val price: Double = 0.0,
     val deposit: Double = 0.0,
     val qty: Int = 1,
+    /** "free" or "pfand_back" for a line that is no dish (20261128190000); null for a dish. */
+    val kind: String? = null,
 )
 
 /** What the receipt knows of the TSE: receipt_tse() in hamza-bistro-web. */
@@ -151,6 +153,10 @@ data class CounterSale(
 
     val payment: CounterPayment?
         get() = CounterPayment.entries.firstOrNull { it.wire == paymentMethod }
+
+    /** Nothing to take: Pfand paid out, in cash only (HB521). */
+    val payOut: Boolean
+        get() = CounterSales.cents(total) <= 0
 }
 
 /** Why the till refused, by its error code. */
@@ -201,7 +207,16 @@ enum class CounterError(val code: String) {
     CARD_TERMINAL("HB506"),
 
     /** HB507: a tip with cash, or one that is not 0,01 to 50,00 €. */
-    TIP("HB507");
+    TIP("HB507"),
+
+    /** HB519: a free line the till does not take: text, 0,01 to 20,00 €, 7 or 19 %. */
+    FREE_LINE("HB519"),
+
+    /** HB520: Pfand back that is not 1 to 99 bottles at 0,25, 0,15 or 0,08 €. */
+    PFAND("HB520"),
+
+    /** HB521: a sale of 0,00 € or less is paid out in cash, never by card. */
+    PAY_OUT("HB521");
 
     companion object {
         fun of(code: String?): CounterError? =
@@ -238,6 +253,10 @@ object CounterSales {
 
     fun items(lines: List<BasketLine>): JsonArray = buildJsonArray {
         for (line in lines) {
+            line.extra?.let {
+                add(it.toJson(line.qty))
+                continue
+            }
             add(buildJsonObject {
                 put("id", line.dish.id)
                 put("qty", line.qty)

@@ -210,6 +210,22 @@ internal fun TillPayPane(state: TillState, sale: CounterSale, model: TillActions
 
 @Composable
 private fun TillHow(state: TillState, sale: CounterSale, model: TillActions) {
+    if (sale.payOut) {
+        // Pfand paid out (20261128190000): from the drawer, in cash, never by card.
+        TillAmount(stringResource(R.string.till_pay_out), -sale.total)
+        TillButton(
+            stringResource(R.string.till_pay_out_cash),
+            {
+                model.chooseCash()
+                model.cashPaid()
+            },
+            Modifier.fillMaxWidth().widthIn(max = 720.dp),
+            !state.busy,
+            height = 144.dp,
+            size = 32.sp,
+        )
+        return
+    }
     TillAmount(stringResource(R.string.till_to_pay), sale.total)
     if (state.declined) TillNote(stringResource(R.string.till_declined), bad = true)
     Row(Modifier.fillMaxWidth().widthIn(max = 720.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
