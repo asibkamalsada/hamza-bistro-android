@@ -5,7 +5,7 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
 // Lines at the Kasse that are not on the board (hamza-bistro-web:
-// 20261128190000_counter_free_lines): a free amount with a text and the VAT
+// 20261128210000_counter_free_lines): a free amount with a text and the VAT
 // rate staff pick (Freier Betrag, at most 20 € a line), and bottles brought
 // back, their Pfand paid out (Pfand zurück). The database checks both; these
 // mirror its rules so the screen only offers what it would take.

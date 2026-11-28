@@ -1160,6 +1160,7 @@
     <string name="till_dishes">← Dishes</string>
     <string name="till_to_basket">Basket ➜</string>
     <string name="till_takeaway">Takeaway</string>
+    <string name="till_extra">Free amount or deposit back</string>
     <string name="till_free">Free amount</string>
     <string name="till_free_text">What for</string>
     <string name="till_free_amount">Amount in €</string>

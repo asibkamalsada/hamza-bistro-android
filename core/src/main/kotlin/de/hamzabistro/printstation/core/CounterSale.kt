@@ -64,7 +64,7 @@ data class CounterLine(
     val price: Double = 0.0,
     val deposit: Double = 0.0,
     val qty: Int = 1,
-    /** "free" or "pfand_back" for a line that is no dish (20261128190000); null for a dish. */
+    /** "free" or "pfand_back" for a line that is no dish (20261128210000); null for a dish. */
     val kind: String? = null,
 )
 

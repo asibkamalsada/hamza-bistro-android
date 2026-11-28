@@ -1,14 +1,17 @@
 package de.hamzabistro.printstation.ui
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -17,11 +20,15 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -31,20 +38,35 @@ import de.hamzabistro.printstation.core.CounterSales
 import de.hamzabistro.printstation.core.TillExtras
 
 // Lines at the Kasse that are not on the board (hamza-bistro-web
-// 20261128190000_counter_free_lines): "Freier Betrag" and "Pfand zurück",
+// 20261128210000_counter_free_lines): "Freier Betrag" and "Pfand zurück",
 // beside where it is eaten, over the basket.
 
-/** The two buttons, side by side. */
+/** "+", as big as the bin beside it: a menu of the two. */
 @Composable
-internal fun TillExtraButtons(enabled: Boolean, onAdd: (BasketLine) -> Unit, modifier: Modifier) {
+internal fun TillExtraMenu(enabled: Boolean, onAdd: (BasketLine) -> Unit) {
+    var open by remember { mutableStateOf(false) }
     var free by rememberSaveable { mutableStateOf(false) }
     var pfand by rememberSaveable { mutableStateOf(false) }
-    Row(modifier, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        OutlinedButton(onClick = { free = true }, enabled = enabled, modifier = Modifier.weight(1f).heightIn(min = 52.dp)) {
-            Text(stringResource(R.string.till_free), fontSize = 17.sp, maxLines = 1)
+    val words = stringResource(R.string.till_extra)
+    Box {
+        IconButton(onClick = { open = true }, enabled = enabled, modifier = Modifier.size(52.dp).semantics { contentDescription = words }) {
+            Text("+", fontSize = 30.sp, fontWeight = FontWeight.Bold)
         }
-        OutlinedButton(onClick = { pfand = true }, enabled = enabled, modifier = Modifier.weight(1f).heightIn(min = 52.dp)) {
-            Text(stringResource(R.string.till_pfand_back), fontSize = 17.sp, maxLines = 1)
+        DropdownMenu(expanded = open && enabled, onDismissRequest = { open = false }) {
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.till_free), fontSize = 18.sp) },
+                onClick = {
+                    open = false
+                    free = true
+                },
+            )
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.till_pfand_back), fontSize = 18.sp) },
+                onClick = {
+                    open = false
+                    pfand = true
+                },
+            )
         }
     }
     if (free) {
