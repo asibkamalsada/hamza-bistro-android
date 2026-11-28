@@ -24,6 +24,7 @@ import de.hamzabistro.printstation.core.CounterSale
 import de.hamzabistro.printstation.core.CounterStatus
 import de.hamzabistro.printstation.core.IssuesState
 import de.hamzabistro.printstation.core.MenuDish
+import de.hamzabistro.printstation.core.TillExtra
 import de.hamzabistro.printstation.core.TillProblem
 import de.hamzabistro.printstation.core.TillState
 import de.hamzabistro.printstation.core.TillStep
@@ -72,14 +73,21 @@ class TillScreenTest {
         compose.onNodeWithContentDescription("One Döner more").performClick()
         compose.waitForIdle()
         assertEquals(3, till.state.value.lines.first().qty)
-        // Asked first: the bin is beside the other buttons.
-        compose.onNodeWithContentDescription("Empty the basket").performClick()
+        // In the menu where the bin was, and asked first.
+        compose.onNodeWithContentDescription("Free amount, deposit back, clear").performClick()
+        compose.onNodeWithText("Empty the basket").performClick()
         compose.waitForIdle()
         assertEquals(2, till.state.value.lines.size)
         compose.onNodeWithText("Empty the basket").performClick()
         compose.waitForIdle()
         assertTrue(till.state.value.lines.isEmpty())
         compose.onNodeWithTag(BASKET_GO_TAG).assertIsNotEnabled()
+        // Bottles back from the same menu: a line of the basket (20261128210000).
+        compose.onNodeWithContentDescription("Free amount, deposit back, clear").performClick()
+        compose.onNodeWithText("Deposit back").performClick()
+        compose.onNodeWithText("Add").performClick()
+        compose.waitForIdle()
+        assertEquals(TillExtra.PfandBack(25), till.state.value.lines.single().extra)
     }
 
     @Test
