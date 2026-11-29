@@ -691,8 +691,8 @@ pockets, so it gives away as little as it can:
   user or a profile added.
 - **What shows where.** A lock screen and a notification show the order
   number, what to cook and the total — never a name, phone number or
-  address. The app's screens cannot be screenshotted or shown in the
-  recent-apps picture, and ignore taps through other apps' overlays.
+  address. The app's screens may be screenshotted (the team asked for
+  it), and ignore taps through other apps' overlays.
 - **Least surface.** Nothing is exported but the launcher; the boot
   receiver and the "Stumm" receiver hear only the system and the app's own
   notification. Releases are minified with debug logging stripped, and
