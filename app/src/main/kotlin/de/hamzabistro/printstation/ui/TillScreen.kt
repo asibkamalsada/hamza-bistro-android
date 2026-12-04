@@ -11,6 +11,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -420,6 +421,8 @@ fun TillScreen(
     leaving: Leaving = remember { Leaving() },
     model: TillViewModel = viewModel(),
     storno: StornoViewModel = viewModel(),
+    /** "Kassenbuch" on the bar while the till is shut: where it is opened again or was closed (#114). */
+    onKassenbuch: (() -> Unit)? = null,
 ) {
     val state by model.state.collectAsStateWithLifecycle()
     val view by model.view.collectAsStateWithLifecycle()
@@ -427,7 +430,7 @@ fun TillScreen(
     LaunchedEffect(Unit) { model.look() }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { model.rank() }
     LaunchedEffect(state.sale?.id, state.step) { if (state.step == TillStep.DONE) model.awaitReceipt() }
-    TillContent(state, view, photos, model, onBack, navigation, leaving, onStorno = storno::open)
+    TillContent(state, view, photos, model, onBack, navigation, leaving, onStorno = storno::open, onKassenbuch = onKassenbuch)
     // A sale just paid, taken back at once ("falsch getippt"): the Storno's own receipt follows.
     StornoDialog(storno, onDone = { _, _ -> })
 }
@@ -449,6 +452,8 @@ internal fun TillContent(
     leaving: Leaving = remember { Leaving() },
     /** "Storno" on the paid sale; null where nothing can be taken back (the previews). */
     onStorno: ((StornoTarget) -> Unit)? = null,
+    /** The way to the Kassenbuch while the till is shut; null in the previews. */
+    onKassenbuch: (() -> Unit)? = null,
 ) {
     val sale = state.sale
     var aborting by remember(sale?.id) { mutableStateOf(false) }
@@ -460,7 +465,7 @@ internal fun TillContent(
     BackHandler { if (state.step == TillStep.CASH) model.back() else leave(onBack) }
     leaving.Ask(leave)
 
-    Scaffold(topBar = { TillHeader(state, model, navigation) }) { padding ->
+    Scaffold(topBar = { TillHeader(state, model, navigation, onKassenbuch) }) { padding ->
         Box(Modifier.fillMaxSize().padding(padding)) {
             when (state.step) {
                 TillStep.DISHES ->
@@ -489,7 +494,7 @@ internal fun TillContent(
 
 /** The bar, in its own colour while it is only training, and why. */
 @Composable
-private fun TillHeader(state: TillState, model: TillActions, navigation: @Composable () -> Unit) {
+private fun TillHeader(state: TillState, model: TillActions, navigation: @Composable () -> Unit, onKassenbuch: (() -> Unit)? = null) {
     val sale = state.sale
     val training = state.training || sale?.training == true
     SlimHeader(
@@ -507,6 +512,12 @@ private fun TillHeader(state: TillState, model: TillActions, navigation: @Compos
         tint = training,
         busy = state.busy,
         action = {
+            // Shut: one tap to where it is opened again, or where the close is (#114).
+            if (!training && state.status?.shut != null && onKassenbuch != null) {
+                TextButton(onClick = onKassenbuch) {
+                    Text(stringResource(R.string.till_to_kassenbuch), style = MaterialTheme.typography.titleMedium)
+                }
+            }
             // Off, there is nothing to choose: the bar says why.
             if (state.step == TillStep.DISHES && !state.off && state.available != false) {
                 FilterChip(

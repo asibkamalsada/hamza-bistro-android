@@ -390,6 +390,9 @@
     <string name="bar_offline">Offline since %1$s</string>
     <string name="drawer_shop" translatable="false">Hamza Bistro</string>
     <string name="drawer_device">Device: %1$s</string>
+    <string name="drawer_section_daily">Daily work</string>
+    <string name="drawer_section_money">Cashing up</string>
+    <string name="drawer_section_admin">Admin</string>
     <string name="problem_not_staff">This account may not do that: it is not (or no longer) on the staff list.</string>
     <string name="address_failing_banner">The address check is not working properly — details in the settings.</string>
 
@@ -401,8 +404,7 @@
         <item quantity="other">Delivered today: %1$d orders · %2$s</item>
     </plurals>
 
-    <!-- Cash-up (CashUpScreen.kt) -->
-    <string name="cash_up_title">Cash-up</string>
+    <!-- Cash-up (CashUpSections.kt, a section of the Kassenbuch) -->
     <!-- The first line of the text shared; %1$s is the day. -->
     <string name="cash_up_share_title">Cash-up %1$s</string>
     <string name="cash_up_share">Share</string>
@@ -421,6 +423,14 @@
     <string name="report_title">Reports</string>
     <!-- Kassen-Nachschau (hamza-bistro-web K7): the files a tax inspection is handed. -->
     <string name="kb_title">Cash book</string>
+    <string name="kb_section_cash_up">Cash-up – drivers and card</string>
+    <string name="kb_section_drawer">In the drawer</string>
+    <string name="kb_day_not_closed">The till was not closed by hand on this day.</string>
+    <string name="kb_close_cash_up">Cash by the cash-up: %1$s. Whatever a driver still holds goes into the drawer before counting.</string>
+    <string name="kb_outage_missing">Till outage: emergency receipt no. %1$s not entered yet. The till cannot be counted before.</string>
+    <string name="kb_outage_open">To the till outage</string>
+    <string name="ka_to_kassenbuch">All emergency receipts entered: on to the cash book</string>
+    <string name="till_to_kassenbuch">Cash book</string>
     <string name="kb_intro">What goes into or out of the drawer besides sales. Every entry is signed like a receipt and cannot be changed: a mistake is put right by the next count.</string>
     <string name="kb_opening">Opening float</string>
     <string name="kb_opening_missing">not booked yet</string>

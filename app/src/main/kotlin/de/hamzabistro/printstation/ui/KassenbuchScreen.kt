@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -31,6 +32,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -43,16 +45,23 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import de.hamzabistro.printstation.PrintStationApp
 import de.hamzabistro.printstation.R
 import de.hamzabistro.printstation.core.AlarmPolicy
+import de.hamzabistro.printstation.core.CardTerminal
 import de.hamzabistro.printstation.core.CashBookEntry
 import de.hamzabistro.printstation.core.CashBookKind
 import de.hamzabistro.printstation.core.CashBookPlace
 import de.hamzabistro.printstation.core.CashDrawer
+import de.hamzabistro.printstation.core.CashUp
 import de.hamzabistro.printstation.core.CashUpText
+import de.hamzabistro.printstation.core.Kassenausfall
 import de.hamzabistro.printstation.core.Kassenbuch
 import de.hamzabistro.printstation.core.TillClosing
+import de.hamzabistro.printstation.core.TillOutage
+import java.time.Instant
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.UUID
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -69,11 +78,23 @@ import kotlinx.coroutines.launch
 // The float opens the till in the morning; in the evening it is closed by
 // hand — counted, the takings to the safe — and the counter takes no real
 // sale before the float or after the close (20261204100000_kasse_open_close).
+//
+// Since #114 the Kassensturz is a section of it, with its day picker: the
+// evening's close reads top to bottom — what blocks it, the till, what the
+// drivers hand over, the S-POS phones, the drawer. A past day is read only.
 
 /** What the Kassenbuch screen shows. */
 data class KassenbuchState(
     val loading: Boolean = false,
+    /** The day shown; null until the first answer says which day it is. */
+    val day: LocalDate? = null,
+    /** Today in Leipzig when [day] was read: only today is booked, opened or closed. */
+    val today: LocalDate? = null,
     val drawer: CashDrawer? = null,
+    /** The Kassensturz of [day]: per driver and per S-POS phone; null on a database without it. */
+    val cashUp: CashUp? = null,
+    /** The day's outage notes, for a Notbeleg still to be entered; null on a database without them. */
+    val outages: List<TillOutage>? = null,
     val error: String? = null,
     /** The kind being booked, or none. */
     val kind: CashBookKind? = null,
@@ -111,31 +132,73 @@ data class KassenbuchState(
 
     val ready: Boolean
         get() = kind != null && !busy && Kassenbuch.canBook(drawer, kind, parsed, note)
+
+    /** Today is shown: the forms are there. A past day is read only. */
+    val isToday: Boolean
+        get() = day == null || day == today
+
+    /** The Notbelege still to be entered before the count. */
+    val missing: List<Int>
+        get() = Kassenausfall.missing(outages)
 }
 
 class KassenbuchViewModel(application: Application) : AndroidViewModel(application) {
     private val app = application
-    private val backend = (application as PrintStationApp).graph.kassenbuch
+    private val graph = (application as PrintStationApp).graph
+    private val backend = graph.kassenbuch
 
     private val _state = MutableStateFlow(KassenbuchState())
     val state: StateFlow<KassenbuchState> = _state.asStateFlow()
 
-    fun load() {
-        _state.update { it.copy(loading = true, error = null) }
-        viewModelScope.launch {
-            var failed = false
-            val drawer = attempt(app, { error -> failed = true; _state.update { it.copy(loading = false, error = error) } }) {
-                backend.drawer(null)
+    /** The S-POS phones, for the names behind the card sums (hamza-bistro-web 20261128100000). */
+    val terminals: StateFlow<List<CardTerminal>> = graph.cardTerminals
+
+    private var reading: Job? = null
+
+    /** Today in Leipzig, by this device's clock: the day picker goes no further. */
+    fun today(): LocalDate = CashUp.today(Instant.now())
+
+    /** The day shown again; the first time, today as the database counts it. */
+    fun load() = read(_state.value.day)
+
+    /** Another day: its drawer, its Kassensturz, read only unless it is today. */
+    fun showDay(day: LocalDate) {
+        val today = today()
+        val picked = minOf(day, today)
+        // A form half filled is today's; it does not follow to another day.
+        if (picked != today) _state.update { it.copy(kind = null, closing = false, booked = false, closedNow = false) }
+        read(picked)
+    }
+
+    private fun read(day: LocalDate?) {
+        // The day tapped last wins over one still on its way.
+        reading?.cancel()
+        _state.update { it.copy(loading = true, error = null, day = day ?: it.day, today = today()) }
+        reading =
+            viewModelScope.launch {
+                // The phones' names as they are now, beside the sums.
+                launch { graph.refreshCardTerminals() }
+                var error: String? = null
+                val drawerCall = async { attempt(app, { error = error ?: it }) { backend.drawer(day) } }
+                val cashUpCall = async { attempt(app, { error = error ?: it }) { graph.history.cashUp(day) } }
+                // A note about it, never in the way of the rest.
+                val outagesCall = async { attempt(app, {}) { graph.kassenausfall.outages(day) } }
+                val drawer = drawerCall.await()
+                val cashUp = cashUpCall.await()
+                val outages = outagesCall.await()
+                _state.update {
+                    it.copy(
+                        loading = false,
+                        drawer = drawer,
+                        cashUp = cashUp,
+                        outages = outages,
+                        day = drawer?.date ?: cashUp?.date ?: day ?: it.day,
+                        error =
+                            error
+                                ?: if (drawer == null) app.getString(R.string.special_needs_update, Kassenbuch.MIGRATION) else null,
+                    )
+                }
             }
-            if (failed) return@launch
-            _state.update {
-                it.copy(
-                    loading = false,
-                    drawer = drawer,
-                    error = if (drawer == null) app.getString(R.string.special_needs_update, Kassenbuch.MIGRATION) else null,
-                )
-            }
-        }
     }
 
     fun pick(kind: CashBookKind) {
@@ -322,6 +385,13 @@ private fun TillCard(state: KassenbuchState, model: KassenbuchViewModel) {
     val drawer = state.drawer ?: return
     // A database before 20261204100000 knows neither.
     if (drawer.opened == null) return
+    if (!state.isToday) {
+        // A past day: how it was closed, or that it was not.
+        Card(Modifier.fillMaxWidth()) {
+            Text(drawer.closed?.let { closedText(it) } ?: stringResource(R.string.kb_day_not_closed), Modifier.padding(12.dp))
+        }
+        return
+    }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         drawer.unclosed?.let { day ->
             val name = runCatching { DAY.format(LocalDate.parse(day)) }.getOrDefault(day)
@@ -369,6 +439,10 @@ private fun closedText(c: TillClosing): String =
 private fun CloseForm(state: KassenbuchState, drawer: CashDrawer, model: KassenbuchViewModel) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(stringResource(R.string.kb_close_intro), style = MaterialTheme.typography.bodyMedium)
+        // What the Kassensturz below counts in cash: a driver still holding some hands it in first (#114).
+        state.cashUp?.totals?.cash?.takeIf { it > 0 }?.let { cash ->
+            Text(stringResource(R.string.kb_close_cash_up, CashUpText.euro(cash)), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+        }
         // The S-POS phones' day totals against the till (#111); never blocks the close.
         CardReconcileCard(day = null)
         val counted = state.closeCountedParsed
@@ -483,19 +557,51 @@ private fun EntryRow(entry: CashBookEntry) {
     }
 }
 
+/** A section's heading: "Kassensturz – Fahrer", "In der Lade". */
+@Composable
+private fun SectionTitle(text: String) {
+    Text(text, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 8.dp))
+}
+
+/** "Kassenausfall: Notbeleg Nr. 4, 5 noch nachzuerfassen", with the way there: the count is refused until then. */
+@Composable
+private fun OutageNote(missing: List<Int>, onOpen: (StaffScreen) -> Unit) {
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(stringResource(R.string.kb_outage_missing, missing.joinToString(", ")), color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.SemiBold)
+            OutlinedButton(onClick = { onOpen(StaffScreen.KASSENAUSFALL) }) { Text(stringResource(R.string.kb_outage_open)) }
+        }
+    }
+}
+
+/**
+ * The Kassenbuch with the Kassensturz in it (#114), in the evening's order:
+ * the day; what blocks the close; the till, opened, closed or to close;
+ * what each driver hands over; each S-POS phone's card money; the drawer
+ * and the next entry; today's entries. [onOpen] leads to the Kassenausfall.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun KassenbuchScreen(navigation: @Composable () -> Unit) {
+fun KassenbuchScreen(navigation: @Composable () -> Unit, onOpen: (StaffScreen) -> Unit = {}) {
     val model: KassenbuchViewModel = viewModel()
     val state by model.state.collectAsStateWithLifecycle()
+    val terminals by model.terminals.collectAsStateWithLifecycle()
+    val context = LocalContext.current
     LaunchedEffect(Unit) { model.load() }
+    val closing = state.drawer?.closed?.let { closedText(it) }
 
     Scaffold(
         topBar = {
             TopAppBar(
                 title = { Text(stringResource(R.string.kb_title), maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 navigationIcon = navigation,
-                actions = { TextButton(onClick = model::load, enabled = !state.loading) { Text(stringResource(R.string.reload)) } },
+                actions = {
+                    val shown = state.cashUp
+                    TextButton(onClick = { shown?.let { shareCashUp(context, it, terminals, closing) } }, enabled = shown != null && !state.loading) {
+                        Text(stringResource(R.string.cash_up_share))
+                    }
+                    TextButton(onClick = model::load, enabled = !state.loading) { Text(stringResource(R.string.reload)) }
+                },
             )
         },
     ) { padding ->
@@ -504,21 +610,60 @@ fun KassenbuchScreen(navigation: @Composable () -> Unit) {
             contentPadding = PaddingValues(vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
+            state.day?.let { day -> item(key = "day") { DayPicker(day, state.today ?: model.today(), model::showDay) } }
             item(key = "intro") {
                 Text(stringResource(R.string.kb_intro), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             state.error?.let { error -> item(key = "error") { Text(error, color = MaterialTheme.colorScheme.error) } }
             val drawer = state.drawer
-            if (state.loading && drawer == null) {
+            val cashUp = state.cashUp
+            if (state.loading && drawer == null && cashUp == null) {
                 item(key = "loading") {
                     Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
                 }
             }
+            // What blocks the count: a Notbeleg not entered yet (same day only, as the Kassenausfall takes them).
+            if (state.isToday && state.missing.isNotEmpty()) item(key = "outage") { OutageNote(state.missing, onOpen) }
+            if (drawer != null) item(key = "till") { TillCard(state, model) }
+
+            // The Kassensturz, for the day shown.
+            item(key = "cash-up-title") { SectionTitle(stringResource(R.string.kb_section_cash_up)) }
+            when {
+                cashUp == null && !state.loading && state.error == null ->
+                    item(key = "cash-up-missing") {
+                        Text(stringResource(R.string.cash_up_needs_update), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                cashUp == null -> Unit
+                cashUp.totals.count == 0 ->
+                    item(key = "cash-up-empty") { Text(stringResource(R.string.cash_up_empty), color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                else -> {
+                    val words = cashUpWords(context, cashUp.date)
+                    item(key = "totals") {
+                        Column {
+                            Text(CashUpText.totals(cashUp.totals, words), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                            Text(CashUpText.split(cashUp.totals, words), style = MaterialTheme.typography.bodyLarge)
+                        }
+                    }
+                    itemsIndexed(cashUp.drivers, key = { index, _ -> "${cashUp.day}-$index" }) { index, driver ->
+                        DriverCard(driver, words, terminals, key = "${cashUp.day}-$index")
+                    }
+                    // One line per S-POS phone, to hold against each Sparkasse payout.
+                    val perTerminal = CashUpText.terminals(cashUp)
+                    if (perTerminal.isNotEmpty()) item(key = "terminals") { TerminalsCard(perTerminal, words) }
+                    // Held against what each S-POS phone says it took (#111); the close form has its own while it is open.
+                    if (perTerminal.isNotEmpty() && !(state.isToday && state.closing)) {
+                        item(key = "card-reconcile-${cashUp.day}") { CardReconcileCard(day = cashUp.date) }
+                    }
+                }
+            }
+
             if (drawer != null) {
-                item(key = "till") { TillCard(state, model) }
+                item(key = "drawer-title") { SectionTitle(stringResource(R.string.kb_section_drawer)) }
                 item(key = "drawer") { DrawerCard(drawer) }
-                item(key = "form") { EntryForm(state, model) }
-                if (state.booked) item(key = "booked") { Text(stringResource(R.string.kb_booked)) }
+                if (state.isToday) {
+                    item(key = "form") { EntryForm(state, model) }
+                    if (state.booked) item(key = "booked") { Text(stringResource(R.string.kb_booked)) }
+                }
                 if (drawer.entries.isNotEmpty()) {
                     item(key = "entries") { Text(stringResource(R.string.kb_entries), style = MaterialTheme.typography.titleMedium) }
                     items(drawer.entries, key = { it.id }) { entry -> EntryRow(entry) }
