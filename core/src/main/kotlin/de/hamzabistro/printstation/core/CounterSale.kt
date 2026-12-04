@@ -71,10 +71,10 @@ data class TillDay(
 
     /**
      * The day before ended at midnight without the evening count (#112): the
-     * drawer holds that day's takings, which nobody counted. Opening is then a
-     * count — no float offered in one tap, since [carry] is an older close's.
+     * drawer still holds that day's takings, so [carry], an older close's, is
+     * not what is in it.
      */
-    val mustCount: Boolean
+    val afterUnclosed: Boolean
         get() = canOpen && unclosed != null
 
     val shut: TillShut?

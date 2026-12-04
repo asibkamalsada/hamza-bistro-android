@@ -1286,9 +1286,10 @@
     <!-- #112: open the till from the Kasse. %s is the float, "85,00 €". -->
     <string name="till_open_till_text">The till is not open today. The float to book: %s. A different amount: in the Kassenbuch.</string>
     <string name="till_open_till">Open till · %s</string>
-    <!-- #112: the morning after a day nobody closed. %s is that day, "03.12.". -->
-    <string name="till_count_first_text">The till of %s was not counted in the evening. Count the drawer before the first sale.</string>
-    <string name="till_count_first">Count till</string>
+    <!-- #112: the morning after a day nobody closed. %1$s is that day, "03.12.", %2$s what it ended with. -->
+    <string name="till_open_carry_text">The till of %1$s was not closed. According to the till, %2$s are in the drawer: the float.</string>
+    <string name="till_open_carry_wait">The till of %s was not closed. Reading what is in the drawer…</string>
+    <string name="till_count_first">Counted? Enter the amount</string>
     <string name="till_count_title">Count the drawer</string>
     <string name="till_count_intro">Count all the cash in the drawer. It becomes today’s float; what goes to the safe is booked as taken there.</string>
     <string name="till_count_left">%s stays in the drawer as today’s float</string>

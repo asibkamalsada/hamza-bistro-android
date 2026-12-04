@@ -50,9 +50,11 @@ import de.hamzabistro.printstation.core.OrderMenu
 import de.hamzabistro.printstation.core.PrinterException
 import de.hamzabistro.printstation.core.Till
 import de.hamzabistro.printstation.core.TillProblem
+import de.hamzabistro.printstation.core.TillDay
 import de.hamzabistro.printstation.core.TillShut
 import de.hamzabistro.printstation.core.TillState
 import de.hamzabistro.printstation.core.TillStep
+import java.time.LocalDate
 import java.util.UUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Deferred
@@ -81,7 +83,16 @@ data class TillView(
     val opening: Boolean = false,
     /** Why opening the till failed, in words. */
     val openError: String? = null,
-)
+    /**
+     * After a day nobody closed: that day (YYYY-MM-DD) and what it ended with
+     * by the till's reckoning, the float the one tap carries over (#112).
+     */
+    val carryOver: Pair<String, Double>? = null,
+) {
+    /** What "Kasse öffnen" books in one tap now, or null while it is not known. */
+    fun oneTapFloat(till: TillDay?): Double? =
+        Kassenbuch.oneTapFloat(till, carryOver?.takeIf { it.first == till?.unclosed }?.second)
+}
 
 /** What the Kasse's screen can be asked to do: [TillViewModel] does it, a drawing in a test only notes it. */
 interface TillActions {
@@ -152,6 +163,9 @@ interface TillActions {
      * today's Anfangsbestand, and [toSafe] of it to the safe as Geldtransit.
      */
     fun countAndOpen(counted: Double, toSafe: Double) {}
+
+    /** Reads what [day], a day nobody closed, ended with: [TillView.carryOver]. */
+    fun loadCarryOver(day: String) {}
 }
 
 /**
@@ -207,8 +221,26 @@ class TillViewModel(application: Application) : AndroidViewModel(application), T
 
     override fun openTill() {
         val day = state.value.status?.till ?: return
-        if (!day.canOpen || day.mustCount) return
-        book(Kassenbuch.openingFloat(day), 0.0)
+        if (!day.canOpen) return
+        book(_view.value.oneTapFloat(day) ?: return, 0.0)
+    }
+
+    override fun loadCarryOver(day: String) {
+        if (_view.value.carryOver?.first == day) return
+        val date = runCatching { LocalDate.parse(day) }.getOrNull() ?: return
+        viewModelScope.launch {
+            val expected =
+                try {
+                    graph.kassenbuch.drawer(date)?.expected
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    // No one tap meanwhile; the count still opens. The next visit asks again.
+                    graph.logger.warn("Reading the drawer of $day failed: ${e.javaClass.simpleName}")
+                    null
+                } ?: return@launch
+            _view.update { it.copy(carryOver = day to expected) }
+        }
     }
 
     override fun countAndOpen(counted: Double, toSafe: Double) {

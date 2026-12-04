@@ -196,7 +196,7 @@ class CounterSaleTest {
         assertEquals(TillShut.NOT_OPEN, notOpen.shut)
         assertEquals(85.0, notOpen.till!!.carry)
         assertTrue(notOpen.till.canOpen)
-        assertFalse(notOpen.till.mustCount)
+        assertFalse(notOpen.till.afterUnclosed)
         val closed = backend.status()!!
         assertEquals(TillShut.CLOSED, closed.shut)
         assertFalse(closed.till!!.canOpen)

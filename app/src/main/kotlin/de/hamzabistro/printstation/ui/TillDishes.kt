@@ -154,41 +154,45 @@ private fun TillOpenBar(state: TillState, model: TillActions, onShow: () -> Unit
 // ---------------------------------------------------------------------------
 
 /**
- * While no float is booked today. After an evening close, "Kasse öffnen" in
- * one tap: what that close left as the Anfangsbestand, without leaving the
- * Kasse (a different float: the Kassenbuch). After a day nobody closed — it
- * ended at midnight with its takings still in the drawer, uncounted — the
- * drawer is counted first: [TillMorningCount].
+ * While no float is booked today: "Kasse öffnen" in one tap, without leaving
+ * the Kasse. After an evening close the float is what it left; after a day
+ * nobody closed — it ended at midnight with its takings still in the drawer —
+ * what that day ended with by the till's reckoning, carried over. Counting
+ * the drawer instead is offered, small: nobody has to ([TillMorningCount]).
+ * A float of another amount: the Kassenbuch.
  */
 @Composable
 private fun TillOpenTill(state: TillState, view: TillView, model: TillActions) {
     val day = state.status?.till ?: return
     if (!day.canOpen) return
     var counting by rememberSaveable { mutableStateOf(false) }
-    val float = Format.euro(Kassenbuch.openingFloat(day))
+    // Opened (here, or on another device meanwhile): the form has done its work.
+    LaunchedEffect(day.canOpen) { if (!day.canOpen) counting = false }
+    LaunchedEffect(day.unclosed) { day.unclosed?.let(model::loadCarryOver) }
+    val amount = view.oneTapFloat(day)
+    val float = amount?.let { Format.euro(it) }
     val unclosed = day.unclosed?.let { runCatching { DAY.format(LocalDate.parse(it)) }.getOrDefault(it) }
     Surface(
         shape = MaterialTheme.shapes.medium,
-        color = if (unclosed != null) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.tertiaryContainer,
-        contentColor = if (unclosed != null) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onTertiaryContainer,
+        color = MaterialTheme.colorScheme.tertiaryContainer,
+        contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
         modifier = Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 8.dp),
     ) {
-        Column(Modifier.padding(horizontal = 14.dp, vertical = 8.dp)) {
+        Column(Modifier.padding(start = 14.dp, end = 14.dp, top = 8.dp, bottom = if (unclosed != null) 0.dp else 8.dp)) {
             Row(Modifier.heightIn(min = 52.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    if (unclosed != null) stringResource(R.string.till_count_first_text, unclosed)
-                    else stringResource(R.string.till_open_till_text, float),
+                    when {
+                        unclosed == null -> stringResource(R.string.till_open_till_text, float.orEmpty())
+                        float != null -> stringResource(R.string.till_open_carry_text, unclosed, float)
+                        else -> stringResource(R.string.till_open_carry_wait, unclosed)
+                    },
                     fontSize = 17.sp,
                     lineHeight = 21.sp,
                     modifier = Modifier.weight(1f),
                 )
                 Spacer(Modifier.width(8.dp))
                 when {
-                    view.opening -> CircularProgressIndicator(Modifier.size(28.dp))
-                    unclosed != null ->
-                        Button(onClick = { counting = true }, enabled = !state.busy) {
-                            Text(stringResource(R.string.till_count_first), fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-                        }
+                    view.opening || float == null -> CircularProgressIndicator(Modifier.size(28.dp))
                     else ->
                         Button(onClick = model::openTill, enabled = !state.busy) {
                             Text(stringResource(R.string.till_open_till, float), fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 1)
@@ -196,9 +200,14 @@ private fun TillOpenTill(state: TillState, view: TillView, model: TillActions) {
                 }
             }
             if (!counting) view.openError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+            if (unclosed != null) {
+                TextButton(onClick = { counting = true }, enabled = !view.opening && !state.busy) {
+                    Text(stringResource(R.string.till_count_first), style = MaterialTheme.typography.bodySmall)
+                }
+            }
         }
     }
-    if (counting && unclosed != null) {
+    if (counting) {
         TillMorningCount(
             busy = view.opening,
             error = view.openError,
@@ -206,8 +215,6 @@ private fun TillOpenTill(state: TillState, view: TillView, model: TillActions) {
             onDismiss = { counting = false },
         )
     }
-    // Opened (here, or on another device meanwhile): the form has done its work.
-    LaunchedEffect(day.canOpen) { if (!day.canOpen) counting = false }
 }
 
 /**

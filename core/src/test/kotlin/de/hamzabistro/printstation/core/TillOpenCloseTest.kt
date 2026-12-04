@@ -3,9 +3,10 @@ package de.hamzabistro.printstation.core
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/** #112: "Kasse öffnen" on the Kasse, and the count the morning after a day nobody closed. */
+/** #112: "Kasse öffnen" on the Kasse, and the one tap or the count the morning after a day nobody closed. */
 class TillOpenCloseTest {
     @Test
     fun `the float offered is what the last close left, else the usual`() {
@@ -23,12 +24,27 @@ class TillOpenCloseTest {
     }
 
     @Test
-    fun `after a day that ended at midnight without the count, opening is a count`() {
-        assertTrue(TillDay(opened = false, requireOpen = true, carry = 85.0, unclosed = "2026-12-03").mustCount)
-        // Closed in the evening as it should be: the float in one tap.
-        assertFalse(TillDay(opened = false, requireOpen = true, carry = 85.0).mustCount)
-        // Opened already today: nothing more to count before sales.
-        assertFalse(TillDay(opened = true, requireOpen = true, unclosed = "2026-12-03").mustCount)
+    fun `after a day nobody closed, the one tap carries over what that day ended with`() {
+        val after = TillDay(opened = false, requireOpen = true, carry = 85.0, unclosed = "2026-12-03")
+        assertTrue(after.afterUnclosed)
+        // Not the older close's 85,00 €: the day's takings are still in the drawer.
+        assertEquals(412.3, Kassenbuch.oneTapFloat(after, 412.3))
+        // Not known yet: no one tap, only the count.
+        assertNull(Kassenbuch.oneTapFloat(after, null))
+        // Nothing a float can be.
+        assertNull(Kassenbuch.oneTapFloat(after, -3.0))
+        assertNull(Kassenbuch.oneTapFloat(after, 10_000.5))
+        assertEquals(0.0, Kassenbuch.oneTapFloat(after, 0.0))
+    }
+
+    @Test
+    fun `after an evening close, the one tap is what the close left`() {
+        val closed = TillDay(opened = false, requireOpen = true, carry = 92.5)
+        assertFalse(closed.afterUnclosed)
+        assertEquals(92.5, Kassenbuch.oneTapFloat(closed, 412.3))
+        assertEquals(Kassenbuch.USUAL_FLOAT, Kassenbuch.oneTapFloat(TillDay(), null))
+        // Opened already today: nothing carried over.
+        assertFalse(TillDay(opened = true, requireOpen = true, unclosed = "2026-12-03").afterUnclosed)
     }
 
     @Test

@@ -267,6 +267,20 @@ object Kassenbuch {
     fun openingFloat(till: TillDay?): Double = till?.carry ?: USUAL_FLOAT
 
     /**
+     * The float "Kasse öffnen" books in one tap (#112). After an evening
+     * close, what it left. After a day nobody closed, what that day ended
+     * with by the till's reckoning, [unclosedExpected] (cash_up of that day):
+     * its takings are still in the drawer, and carried over the chain of the
+     * cash book has no gap. Null while that is not known yet, or is no amount
+     * a float can be: then only the count opens.
+     */
+    fun oneTapFloat(till: TillDay?, unclosedExpected: Double?): Double? {
+        if (till?.unclosed == null) return openingFloat(till)
+        val amount = unclosedExpected ?: return null
+        return amount.takeIf { amountAllowed(CashBookKind.OPENING, it) }
+    }
+
+    /**
      * Whether the morning count can be booked (#112): the drawer counted,
      * 0,00 to 10 000,00 €, and 0,00 up to all of it to the safe, in cents —
      * the evening close's rules, since it does the close's work.
