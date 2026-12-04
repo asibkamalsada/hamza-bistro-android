@@ -463,6 +463,21 @@
     <string name="kb_error_too_much">So viel sollte nicht in der Kasse sein: erst zählen</string>
     <string name="kb_error_no_note">Bitte sagen, wofür</string>
     <string name="kb_error_count_waits">Erst die Notbelege nacherfassen, dann zählen</string>
+    <string name="kb_error_not_open">Erst die Kasse öffnen: Anfangsbestand zählen</string>
+    <string name="kb_error_closed">Die Kasse ist für heute geschlossen</string>
+    <string name="kb_error_sales_open">Ein Thekenverkauf ist noch offen: erst abschließen oder abbrechen</string>
+    <string name="kb_error_not_closed">Die Kasse ist nicht geschlossen</string>
+    <string name="kb_till_not_open">Die Kasse ist heute nicht geöffnet: Anfangsbestand zählen, dann ist sie offen. Bis dahin nimmt die Theke keine Verkäufe an.</string>
+    <string name="kb_till_open">Die Kasse ist geöffnet.</string>
+    <string name="kb_till_closed">Geschlossen um %1$s von %2$s: gezählt %3$s (Differenz %4$s), %5$s in den Tresor, %6$s bleiben in der Kasse.</string>
+    <string name="kb_unclosed">Die Kasse vom %1$s wurde nicht geschlossen.</string>
+    <string name="kb_open_till">Kasse öffnen</string>
+    <string name="kb_close_till">Kasse schließen</string>
+    <string name="kb_reopen_till">Wieder öffnen</string>
+    <string name="kb_close_intro">Kasse zählen, dann angeben, wie viel in den Tresor kommt. Danach nimmt die Theke bis zum Anfangsbestand morgen (oder „Wieder öffnen“) keine Verkäufe an.</string>
+    <string name="kb_to_safe">In den Tresor</string>
+    <string name="kb_left">%1$s bleiben in der Kasse</string>
+    <string name="kb_closed">Kasse geschlossen.</string>
     <string name="ka_title">Kassenausfall</string>
     <string name="ka_intro">Die Kasse war nicht erreichbar und ihr habt Notbelege geschrieben? Ausfall melden, dann jeden Notbeleg hier nacherfassen: heute, vor dem Kassensturz. Papier aufheben.</string>
     <string name="ka_missing">Noch nachzuerfassen: Notbeleg %1$s. Der Kassensturz wartet darauf.</string>
@@ -1176,6 +1191,8 @@
     <string name="till_free_refused" formatted="false">Ein freier Betrag braucht einen Text, 0,01 bis 20,00 €, 7 oder 19 %.</string>
     <string name="till_pfand_refused">Pfand zurück: 1 bis 99 Flaschen zu 0,25, 0,15 oder 0,08 €.</string>
     <string name="till_pay_out_refused">Nichts per Karte zu nehmen: Pfand wird bar ausgezahlt.</string>
+    <string name="till_not_open">Die Kasse ist heute nicht geöffnet: erst im Kassenbuch den Anfangsbestand zählen.</string>
+    <string name="till_closed">Die Kasse ist für heute geschlossen. Um wieder zu verkaufen, im Kassenbuch „Wieder öffnen“.</string>
     <string name="till_dine_in">Hier essen</string>
     <string name="till_ring_up">Kassieren</string>
     <string name="till_clear">Alles löschen</string>
@@ -1263,6 +1280,8 @@
     <string name="till_dismiss">Meldung ausblenden</string>
     <string name="till_training_end">Training beenden</string>
     <string name="till_off_strip">TRAINING – Kasse ist aus: Signatur nicht eingeschaltet</string>
+    <string name="till_not_open_strip">Kasse nicht geöffnet – Kassenbuch: Anfangsbestand zählen</string>
+    <string name="till_closed_strip">Kasse für heute geschlossen – Kassenbuch: wieder öffnen</string>
     <string name="till_one_less">%1$s: eins weniger</string>
     <string name="till_one_more">%1$s: eins mehr</string>
     <string name="till_clear_title">Alle Gerichte löschen?</string>

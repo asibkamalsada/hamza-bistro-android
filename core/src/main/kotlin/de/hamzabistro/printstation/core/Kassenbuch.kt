@@ -117,10 +117,40 @@ data class CashDrawer(
     /** What moved since the last count, sales included; null without one. */
     @SerialName("since_count") val sinceCount: Double? = null,
     val entries: List<CashBookEntry> = emptyList(),
+    // Opening and closing the till (20261204100000_kasse_open_close); null or
+    // the defaults on a database before it.
+    /** The day's float is booked: the till is open (unless [closed]). Null before the update. */
+    val opened: Boolean? = null,
+    /** A real counter sale needs the float, and none goes after the close. */
+    @SerialName("require_open") val requireOpen: Boolean = false,
+    /** The evening close that holds, or null. */
+    val closed: TillClosing? = null,
+    /** What the last close before the day left in the drawer: the float to offer. */
+    val carry: Double? = null,
+    /** The last day before this one that was opened and never closed (YYYY-MM-DD). */
+    val unclosed: String? = null,
 ) {
     val date: LocalDate
         get() = LocalDate.parse(day)
 }
+
+/** An evening close (20261204100000): the count and the takings to the safe. */
+@Serializable
+data class TillClosing(
+    val id: String = "",
+    @Serializable(with = InstantSerializer::class) val at: Instant? = null,
+    val by: String = "",
+    /** The device's name. */
+    val on: String? = null,
+    val counted: Double = 0.0,
+    val expected: Double = 0.0,
+    /** counted − expected: booked as DifferenzSollIst. */
+    val difference: Double = 0.0,
+    /** Booked as Geldtransit to the safe. */
+    @SerialName("to_safe") val toSafe: Double = 0.0,
+    /** What stays in the drawer for tomorrow. */
+    val left: Double = 0.0,
+)
 
 /** Why the till refused an entry, by its error code. */
 enum class CashBookError(val code: String) {
@@ -143,12 +173,26 @@ enum class CashBookError(val code: String) {
     NO_NOTE("HB512"),
 
     /** HB518: a count while paper Notbelege of today are still to be entered (20261128140000). */
-    COUNT_WAITS("HB518");
+    COUNT_WAITS("HB518"),
+
+    /** HB546: the till is not opened today: the float first (20261204100000). */
+    NOT_OPEN("HB546"),
+
+    /** HB547: the till is closed for today already. */
+    CLOSED("HB547"),
+
+    /** HB548: a counter sale is still open: finish or abort it before closing. */
+    SALES_OPEN("HB548"),
+
+    /** HB550: nothing to reopen. */
+    NOT_CLOSED("HB550");
 
     companion object {
         fun of(code: String?): CashBookError? =
             when (code) {
                 "HB497" -> BAD_VALUE
+                // HB549: the close's id is another close: as an entry's.
+                "HB549" -> KEY_REUSED
                 else -> entries.firstOrNull { it.code == code }
             }
     }
@@ -161,6 +205,9 @@ class CashBookException(val reason: CashBookError, message: String) : Exception(
 object Kassenbuch {
     /** The server update that brought the Kassenbuch. */
     const val MIGRATION = "20261128130000_kassenbuch"
+
+    /** The server update that brought opening and closing the till. */
+    const val OPEN_CLOSE_MIGRATION = "20261204100000_kasse_open_close"
 
     /** What the drawer usually starts with (the owner, 28 November 2026). */
     const val USUAL_FLOAT = 85.0
@@ -213,6 +260,30 @@ object Kassenbuch {
         return true
     }
 
+    /** The float to offer: what the last close left, else the usual. */
+    fun floatSuggestion(drawer: CashDrawer?): Double = drawer?.carry ?: USUAL_FLOAT
+
+    /** What to offer for the safe: all but the usual float. */
+    fun toSafeSuggestion(counted: Double?): Double? = counted?.let { maxOf(0.0, cents(it - USUAL_FLOAT)) }
+
+    /** Mirrors cash_book_close()'s HB508: counted 0,00 to 10 000,00 €, to the safe 0,00 to counted, cents. */
+    fun closeAllowed(counted: Double?, toSafe: Double?): Boolean {
+        if (counted == null || toSafe == null || !amountAllowed(CashBookKind.COUNT, counted)) return false
+        if (toSafe.isNaN() || toSafe < 0 || toSafe > counted) return false
+        return cents(toSafe) == toSafe
+    }
+
+    /** Whether the till can be closed now, as the app knows it. */
+    fun canClose(drawer: CashDrawer?): Boolean = drawer?.opened != null && drawer.opening != null && drawer.closed == null
+
+    fun closeBody(id: String, counted: Double, toSafe: Double, device: CounterDevice): JsonObject =
+        buildJsonObject {
+            put("p_id", id)
+            put("p_counted", counted)
+            put("p_to_safe", toSafe)
+            put("p_device", device.toJson())
+        }
+
     /** The difference a count of [counted] would book. */
     fun countDifference(drawer: CashDrawer, counted: Double): Double = cents(counted - drawer.expected)
 
@@ -261,6 +332,12 @@ interface KassenbuchBackend {
 
     /** Books an entry, today. The same [id] again is the same entry. */
     suspend fun add(id: String, kind: CashBookKind, amount: Double, note: String?, place: CashBookPlace?): CashBookEntry
+
+    /** Closes the till for the evening: the count, [toSafe] to the safe. The same [id] again is the same close. */
+    suspend fun close(id: String, counted: Double, toSafe: Double): CashDrawer
+
+    /** Reopens today's closed till. */
+    suspend fun reopen(): CashDrawer
 }
 
 /**
@@ -302,6 +379,23 @@ class SupabaseKassenbuchBackend internal constructor(private val rest: SupabaseR
                 throw Kassenbuch.error(e) ?: e
             }
         return json.decodeFromString(CashBookEntry.serializer(), text)
+    }
+
+    override suspend fun close(id: String, counted: Double, toSafe: Double): CashDrawer =
+        drawerOf { rest.rpc("cash_book_close", Kassenbuch.closeBody(id, counted, toSafe, device())) }
+
+    override suspend fun reopen(): CashDrawer =
+        drawerOf { rest.rpc("cash_book_reopen", buildJsonObject { put("p_device", device().toJson()) }) }
+
+    private suspend fun drawerOf(call: suspend () -> String): CashDrawer {
+        val text =
+            try {
+                call()
+            } catch (e: Exception) {
+                if (e is BackendException && e.missingFunction) throw NeedsServerUpdateException(Kassenbuch.OPEN_CLOSE_MIGRATION)
+                throw Kassenbuch.error(e) ?: e
+            }
+        return json.decodeFromString(CashDrawer.serializer(), text)
     }
 
     @Serializable private class DrawerOnly(val drawer: CashDrawer? = null)

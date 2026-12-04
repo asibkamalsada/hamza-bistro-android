@@ -107,9 +107,71 @@ class KassenbuchTest {
         assertEquals("passt", count["p_note"]!!.jsonPrimitive.content)
     }
 
+    @Test
+    fun `offers yesterday's rest as the float and all but the float for the safe`() {
+        assertEquals(92.5, Kassenbuch.floatSuggestion(drawer().copy(carry = 92.5)))
+        assertEquals(85.0, Kassenbuch.floatSuggestion(drawer()))
+        assertEquals(85.0, Kassenbuch.floatSuggestion(null))
+        assertEquals(327.3, Kassenbuch.toSafeSuggestion(412.3))
+        assertEquals(0.0, Kassenbuch.toSafeSuggestion(60.0))
+        assertNull(Kassenbuch.toSafeSuggestion(null))
+    }
+
+    @Test
+    fun `mirrors the close - counted in cents up to 10 000, to the safe at most what was counted`() {
+        assertTrue(Kassenbuch.closeAllowed(400.0, 315.0))
+        assertTrue(Kassenbuch.closeAllowed(0.0, 0.0))
+        assertTrue(Kassenbuch.closeAllowed(400.0, 400.0))
+        assertFalse(Kassenbuch.closeAllowed(400.0, 400.01))
+        assertFalse(Kassenbuch.closeAllowed(400.0, -1.0))
+        assertFalse(Kassenbuch.closeAllowed(400.0, 0.005))
+        assertFalse(Kassenbuch.closeAllowed(10_000.01, 0.0))
+        assertFalse(Kassenbuch.closeAllowed(null, 0.0))
+        assertFalse(Kassenbuch.closeAllowed(400.0, null))
+    }
+
+    @Test
+    fun `closes only an open till on a server that knows closing`() {
+        assertFalse(Kassenbuch.canClose(drawer()))
+        assertTrue(Kassenbuch.canClose(drawer().copy(opened = true)))
+        assertFalse(Kassenbuch.canClose(drawer(opening = null).copy(opened = false)))
+        assertFalse(Kassenbuch.canClose(drawer().copy(opened = true, closed = TillClosing(id = "k"))))
+        assertFalse(Kassenbuch.canClose(null))
+    }
+
     // ---------------------------------------------------------------------
     // The calls
     // ---------------------------------------------------------------------
+
+    @Test
+    fun `closes with the count and the safe, and reopens`() = runBlocking<Unit> {
+        test.token("access-1", "refresh-1")
+        val closed =
+            """{"day":"2026-12-04","opening":85,"cash":326.3,"expected":85,"opened":true,"require_open":true,""" +
+                """"closed":{"id":"k-1","at":"2026-12-04T21:30:00Z","by":"tresen","on":"Tablet","counted":412.3,""" +
+                """"expected":411.3,"difference":1,"to_safe":327.3,"left":85},"carry":85.5,"unclosed":null,"entries":[]}"""
+        test.reply(200, closed)
+        val got = backend.close("k-1", 412.3, 327.3)
+        val body = sentBody()
+        assertEquals("k-1", body["p_id"]!!.jsonPrimitive.content)
+        assertEquals(JsonPrimitive(412.3), body["p_counted"])
+        assertEquals(JsonPrimitive(327.3), body["p_to_safe"])
+        assertEquals("device-0001", body["p_device"]!!.jsonObject["id"]!!.jsonPrimitive.content)
+        assertEquals(1.0, got.closed!!.difference)
+        assertEquals(85.0, got.closed.left)
+        assertEquals(85.5, got.carry)
+        assertTrue(got.requireOpen)
+
+        test.reply(200, """{"day":"2026-12-04","opening":85,"expected":85,"opened":true,"require_open":true,"closed":null}""")
+        assertNull(backend.reopen().closed)
+        assertEquals("/rest/v1/rpc/cash_book_reopen", test.requests().last().url.encodedPath)
+
+        test.reply(404, """{"code":"PGRST202","message":"Could not find the function"}""")
+        assertEquals(
+            Kassenbuch.OPEN_CLOSE_MIGRATION,
+            assertFailsWith<NeedsServerUpdateException> { backend.reopen() }.migration,
+        )
+    }
 
     @Test
     fun `reads the drawer from cash_up`() = runBlocking<Unit> {
@@ -168,6 +230,12 @@ class KassenbuchTest {
                 "HB510" to CashBookError.OPENING_TWICE,
                 "HB511" to CashBookError.TOO_MUCH,
                 "HB512" to CashBookError.NO_NOTE,
+                "HB518" to CashBookError.COUNT_WAITS,
+                "HB546" to CashBookError.NOT_OPEN,
+                "HB547" to CashBookError.CLOSED,
+                "HB548" to CashBookError.SALES_OPEN,
+                "HB549" to CashBookError.KEY_REUSED,
+                "HB550" to CashBookError.NOT_CLOSED,
             )
         for ((code, reason) in codes) {
             test.reply(400, """{"code":"$code","message":"no"}""")

@@ -464,6 +464,21 @@
     <string name="kb_error_too_much">The drawer should not hold that much: count it first</string>
     <string name="kb_error_no_note">Say what the money was for</string>
     <string name="kb_error_count_waits">Enter the paper Notbelege first, then count</string>
+    <string name="kb_error_not_open">Open the till first: count the float</string>
+    <string name="kb_error_closed">The till is closed for today</string>
+    <string name="kb_error_sales_open">A counter sale is still open: finish or abort it first</string>
+    <string name="kb_error_not_closed">The till is not closed</string>
+    <string name="kb_till_not_open">The till is not open today: count the float to open it. Until then the counter takes no sales.</string>
+    <string name="kb_till_open">The till is open.</string>
+    <string name="kb_till_closed">Closed at %1$s by %2$s: counted %3$s (difference %4$s), %5$s to the safe, %6$s left in the drawer.</string>
+    <string name="kb_unclosed">The till of %1$s was never closed.</string>
+    <string name="kb_open_till">Open the till</string>
+    <string name="kb_close_till">Close the till</string>
+    <string name="kb_reopen_till">Reopen</string>
+    <string name="kb_close_intro">Count the drawer, then say how much goes to the safe. After that the counter takes no sales until tomorrow\'s float (or a reopen).</string>
+    <string name="kb_to_safe">To the safe</string>
+    <string name="kb_left">%1$s stays in the drawer</string>
+    <string name="kb_closed">Till closed.</string>
     <string name="ka_title">Till outage</string>
     <string name="ka_intro">The till could not be reached and you wrote paper Notbelege? Report the outage, then enter each Notbeleg here: today, before the count. Keep the paper.</string>
     <string name="ka_missing">Still to enter: Notbeleg %1$s. The count waits for them.</string>
@@ -1177,6 +1192,8 @@
     <string name="till_free_refused" formatted="false">The till takes a free amount only with a text, €0.01 to €20.00, at 7 or 19 %.</string>
     <string name="till_pfand_refused">Deposit back is 1 to 99 bottles at €0.25, €0.15 or €0.08.</string>
     <string name="till_pay_out_refused">Nothing to take by card: deposit is paid out in cash.</string>
+    <string name="till_not_open">The till is not open today: count the float in the Kassenbuch first.</string>
+    <string name="till_closed">The till is closed for today. To sell again, reopen it in the Kassenbuch.</string>
     <string name="till_dine_in">Eat here</string>
     <string name="till_ring_up">Ring up</string>
     <string name="till_clear">Empty the basket</string>
@@ -1264,6 +1281,8 @@
     <string name="till_dismiss">Hide the message</string>
     <string name="till_training_end">End training</string>
     <string name="till_off_strip">TRAINING – the till is off: signing is not switched on</string>
+    <string name="till_not_open_strip">Till not open – Kassenbuch: count the float</string>
+    <string name="till_closed_strip">Till closed for today – Kassenbuch: reopen</string>
     <string name="till_one_less">One %1$s less</string>
     <string name="till_one_more">One %1$s more</string>
     <string name="till_clear_title">Empty the whole basket?</string>

@@ -49,6 +49,8 @@ import de.hamzabistro.printstation.core.CashBookPlace
 import de.hamzabistro.printstation.core.CashDrawer
 import de.hamzabistro.printstation.core.CashUpText
 import de.hamzabistro.printstation.core.Kassenbuch
+import de.hamzabistro.printstation.core.TillClosing
+import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.UUID
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -63,6 +65,10 @@ import kotlinx.coroutines.launch
 // same under the Kassensturz. Booked for today only, as the database books
 // "now"; each entry's id is made when its kind is picked, so a tap again
 // after a lost answer is the same entry, never a second one.
+//
+// The float opens the till in the morning; in the evening it is closed by
+// hand — counted, the takings to the safe — and the counter takes no real
+// sale before the float or after the close (20261204100000_kasse_open_close).
 
 /** What the Kassenbuch screen shows. */
 data class KassenbuchState(
@@ -79,9 +85,29 @@ data class KassenbuchState(
     val busy: Boolean = false,
     /** The last entry went through. */
     val booked: Boolean = false,
+    /** The close form is open. */
+    val closing: Boolean = false,
+    /** Made when the close form opened. */
+    val closeId: String = "",
+    val closeCounted: String = "",
+    val toSafe: String = "",
+    /** Staff typed the safe's amount: it no longer follows the count. */
+    val toSafeTyped: Boolean = false,
+    /** The close just went through. */
+    val closedNow: Boolean = false,
 ) {
     val parsed: Double?
         get() = Kassenbuch.parseEuro(amount)
+
+    val closeCountedParsed: Double?
+        get() = Kassenbuch.parseEuro(closeCounted)
+
+    /** What goes to the safe: as typed, else all but the usual float. */
+    val toSafeParsed: Double?
+        get() = if (toSafeTyped) Kassenbuch.parseEuro(toSafe) else Kassenbuch.toSafeSuggestion(closeCountedParsed)
+
+    val closeReady: Boolean
+        get() = closing && !busy && Kassenbuch.canClose(drawer) && Kassenbuch.closeAllowed(closeCountedParsed, toSafeParsed)
 
     val ready: Boolean
         get() = kind != null && !busy && Kassenbuch.canBook(drawer, kind, parsed, note)
@@ -118,7 +144,7 @@ class KassenbuchViewModel(application: Application) : AndroidViewModel(applicati
             it.copy(
                 kind = kind,
                 id = UUID.randomUUID().toString(),
-                amount = if (kind == CashBookKind.OPENING) "85" else "",
+                amount = if (kind == CashBookKind.OPENING) euroInput(Kassenbuch.floatSuggestion(it.drawer)) else "",
                 note = "",
                 place = CashBookPlace.SAFE,
                 booked = false,
@@ -134,6 +160,58 @@ class KassenbuchViewModel(application: Application) : AndroidViewModel(applicati
     fun place(place: CashBookPlace) = _state.update { it.copy(place = place) }
 
     fun cancel() = _state.update { it.copy(kind = null, amount = "", note = "") }
+
+    fun startClose() =
+        _state.update {
+            it.copy(
+                closing = true,
+                closeId = UUID.randomUUID().toString(),
+                closeCounted = "",
+                toSafe = "",
+                toSafeTyped = false,
+                closedNow = false,
+                booked = false,
+                kind = null,
+                error = null,
+            )
+        }
+
+    fun closeCounted(text: String) = _state.update { it.copy(closeCounted = text.take(12)) }
+
+    fun toSafe(text: String) = _state.update { it.copy(toSafe = text.take(12), toSafeTyped = true) }
+
+    fun cancelClose() = _state.update { it.copy(closing = false) }
+
+    fun close() {
+        val s = _state.value
+        val counted = s.closeCountedParsed ?: return
+        val toSafe = s.toSafeParsed ?: return
+        if (!s.closeReady) return
+        _state.update { it.copy(busy = true, error = null) }
+        viewModelScope.launch {
+            var failed = false
+            val drawer =
+                attempt(app, { error -> failed = true; _state.update { it.copy(busy = false, error = error) } }) {
+                    backend.close(s.closeId, counted, toSafe)
+                }
+            if (failed || drawer == null) return@launch
+            _state.update { it.copy(busy = false, drawer = drawer, closing = false, closedNow = true) }
+        }
+    }
+
+    fun reopen() {
+        if (_state.value.busy) return
+        _state.update { it.copy(busy = true, error = null, closedNow = false) }
+        viewModelScope.launch {
+            var failed = false
+            val drawer =
+                attempt(app, { error -> failed = true; _state.update { it.copy(busy = false, error = error) } }) {
+                    backend.reopen()
+                }
+            if (failed || drawer == null) return@launch
+            _state.update { it.copy(busy = false, drawer = drawer) }
+        }
+    }
 
     fun book() {
         val s = _state.value
@@ -154,6 +232,11 @@ class KassenbuchViewModel(application: Application) : AndroidViewModel(applicati
 }
 
 private val CLOCK: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm")
+private val DAY: DateTimeFormatter = DateTimeFormatter.ofPattern("dd.MM.")
+
+/** An amount as the field takes it: "85", "92,50". */
+private fun euroInput(amount: Double): String =
+    if (amount == Math.floor(amount)) amount.toLong().toString() else String.format(java.util.Locale.GERMANY, "%.2f", amount)
 
 /** "+20,00 €", "−50,00 €", "0,00 €". */
 private fun signed(amount: Double): String = if (amount > 0) "+" + CashUpText.euro(amount) else CashUpText.euro(amount)
@@ -229,6 +312,98 @@ private fun DrawerCard(drawer: CashDrawer) {
                     modifier = Modifier.padding(top = 4.dp),
                 )
             }
+        }
+    }
+}
+
+/** Open, not opened, or closed for the evening; and the close form. */
+@Composable
+private fun TillCard(state: KassenbuchState, model: KassenbuchViewModel) {
+    val drawer = state.drawer ?: return
+    // A database before 20261204100000 knows neither.
+    if (drawer.opened == null) return
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        drawer.unclosed?.let { day ->
+            val name = runCatching { DAY.format(LocalDate.parse(day)) }.getOrDefault(day)
+            Text(stringResource(R.string.kb_unclosed, name), color = MaterialTheme.colorScheme.error)
+        }
+        Card(Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                val closed = drawer.closed
+                when {
+                    closed != null -> {
+                        Text(closedText(closed))
+                        OutlinedButton(onClick = model::reopen, enabled = !state.busy) { Text(stringResource(R.string.kb_reopen_till)) }
+                    }
+                    drawer.opening == null -> {
+                        Text(stringResource(R.string.kb_till_not_open))
+                        if (state.kind != CashBookKind.OPENING) {
+                            Button(onClick = { model.pick(CashBookKind.OPENING) }) { Text(stringResource(R.string.kb_open_till)) }
+                        }
+                    }
+                    else -> {
+                        Text(stringResource(R.string.kb_till_open))
+                        if (!state.closing) Button(onClick = model::startClose) { Text(stringResource(R.string.kb_close_till)) }
+                    }
+                }
+                if (state.closedNow) Text(stringResource(R.string.kb_closed))
+            }
+        }
+        if (state.closing && Kassenbuch.canClose(drawer)) CloseForm(state, drawer, model)
+    }
+}
+
+@Composable
+private fun closedText(c: TillClosing): String =
+    stringResource(
+        R.string.kb_till_closed,
+        c.at?.let { CLOCK.format(it.atZone(AlarmPolicy.LEIPZIG)) } ?: "–",
+        c.on ?: c.by,
+        CashUpText.euro(c.counted),
+        signed(c.difference),
+        CashUpText.euro(c.toSafe),
+        CashUpText.euro(c.left),
+    )
+
+@Composable
+private fun CloseForm(state: KassenbuchState, drawer: CashDrawer, model: KassenbuchViewModel) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(stringResource(R.string.kb_close_intro), style = MaterialTheme.typography.bodyMedium)
+        val counted = state.closeCountedParsed
+        OutlinedTextField(
+            value = state.closeCounted,
+            onValueChange = model::closeCounted,
+            label = { Text(stringResource(R.string.kb_counted)) },
+            singleLine = true,
+            isError = state.closeCounted.isNotBlank() && !Kassenbuch.amountAllowed(CashBookKind.COUNT, counted),
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+            supportingText = {
+                Text(
+                    if (counted != null) stringResource(R.string.kb_difference_is, signed(Kassenbuch.countDifference(drawer, counted)))
+                    else stringResource(R.string.kb_count_hint, CashUpText.euro(drawer.expected))
+                )
+            },
+            modifier = Modifier.fillMaxWidth(),
+        )
+        val toSafe = state.toSafeParsed
+        OutlinedTextField(
+            value = if (state.toSafeTyped) state.toSafe else toSafe?.let { euroInput(it) } ?: "",
+            onValueChange = model::toSafe,
+            label = { Text(stringResource(R.string.kb_to_safe)) },
+            singleLine = true,
+            isError = counted != null && !Kassenbuch.closeAllowed(counted, toSafe),
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+            supportingText = {
+                if (counted != null && toSafe != null && Kassenbuch.closeAllowed(counted, toSafe)) {
+                    Text(stringResource(R.string.kb_left, CashUpText.euro(Math.round((counted - toSafe) * 100) / 100.0)))
+                }
+            },
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Button(onClick = model::close, enabled = state.closeReady) { Text(stringResource(R.string.kb_close_till)) }
+            TextButton(onClick = model::cancelClose, enabled = !state.busy) { Text(stringResource(R.string.cancel_back)) }
+            if (state.busy) CircularProgressIndicator(Modifier.padding(start = 4.dp))
         }
     }
 }
@@ -338,6 +513,7 @@ fun KassenbuchScreen(navigation: @Composable () -> Unit) {
                 }
             }
             if (drawer != null) {
+                item(key = "till") { TillCard(state, model) }
                 item(key = "drawer") { DrawerCard(drawer) }
                 item(key = "form") { EntryForm(state, model) }
                 if (state.booked) item(key = "booked") { Text(stringResource(R.string.kb_booked)) }
