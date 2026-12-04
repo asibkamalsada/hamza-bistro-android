@@ -11,6 +11,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -33,17 +34,28 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import de.hamzabistro.printstation.PrintStationApp
 import de.hamzabistro.printstation.R
 import de.hamzabistro.printstation.core.BasketLine
+import de.hamzabistro.printstation.core.CardChoice
+import de.hamzabistro.printstation.core.CardTerminal
+import de.hamzabistro.printstation.core.CardTerminals
 import de.hamzabistro.printstation.core.Bestsellers
+import de.hamzabistro.printstation.core.CashBookError
+import de.hamzabistro.printstation.core.CashBookException
+import de.hamzabistro.printstation.core.CashBookKind
+import de.hamzabistro.printstation.core.CashBookPlace
 import de.hamzabistro.printstation.core.CounterError
 import de.hamzabistro.printstation.core.CounterSale
 import de.hamzabistro.printstation.core.CounterSales
-import de.hamzabistro.printstation.core.NeedsServerUpdateException
+import de.hamzabistro.printstation.core.Kassenbuch
+import de.hamzabistro.printstation.core.MorningOpen
 import de.hamzabistro.printstation.core.OrderMenu
-import de.hamzabistro.printstation.core.PrinterException
 import de.hamzabistro.printstation.core.Till
 import de.hamzabistro.printstation.core.TillProblem
+import de.hamzabistro.printstation.core.TillDay
+import de.hamzabistro.printstation.core.TillShut
 import de.hamzabistro.printstation.core.TillState
 import de.hamzabistro.printstation.core.TillStep
+import java.time.LocalDate
+import java.util.UUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
@@ -53,6 +65,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
@@ -66,7 +79,23 @@ data class TillView(
     val printing: Boolean = false,
     val printed: Boolean = false,
     val printError: String? = null,
-)
+    /** "Kasse öffnen" or the morning count is on its way (#112). */
+    val opening: Boolean = false,
+    /** Why opening the till failed, in words. */
+    val openError: String? = null,
+    /**
+     * After a day nobody closed: that day (YYYY-MM-DD) and what it ended with
+     * by the till's reckoning, which the one tap carries over (#112); the
+     * amount null when it could not be read.
+     */
+    val carryOver: Pair<String, Double?>? = null,
+) {
+    /** What "Kasse öffnen" books in one tap now, or null while it is not known. */
+    fun morningOpen(till: TillDay?): MorningOpen? {
+        val read = carryOver?.takeIf { it.first == till?.unclosed }
+        return Kassenbuch.morningOpen(till, read?.second, carriedRead = read != null)
+    }
+}
 
 /** What the Kasse's screen can be asked to do: [TillViewModel] does it, a drawing in a test only notes it. */
 interface TillActions {
@@ -101,7 +130,24 @@ interface TillActions {
 
     fun cardPaid()
 
+    /**
+     * What "Karte bezahlt" offers: the S-POS phones in use and this device's
+     * usual one (hamza-bistro-web 20261128100000). None by default: the
+     * card is booked with no phone, as before.
+     */
+    val cardChoice: CardChoice
+        get() = CardChoice.NoList
+
+    /**
+     * "Karte bezahlt" on [terminal], the S-POS phone it went through (null:
+     * none named), with [tip] on top of the bill when there is one.
+     */
+    fun cardPaidOn(terminal: CardTerminal?, tip: Double? = null) = cardPaid()
+
     fun cardDeclined()
+
+    /** "In S-POS nachgesehen": an interrupted card payment may be booked or declined now (#111). */
+    fun cardChecked() {}
 
     fun back()
 
@@ -114,6 +160,12 @@ interface TillActions {
     fun dismissProblem()
 
     fun printReceipt()
+
+    /** "Kasse öffnen" (#112): books the suggested float as today's Anfangsbestand. */
+    fun openTill() {}
+
+    /** Reads what [day], a day nobody closed, ended with: [TillView.carryOver]. */
+    fun loadCarryOver(day: String) {}
 }
 
 /**
@@ -136,12 +188,98 @@ class TillViewModel(application: Application) : AndroidViewModel(application), T
 
     private var pricing: Job? = null
 
+    /** The S-POS phones and this device's usual one, as Compose state: the card pane redraws when either changes. */
+    private val choice = mutableStateOf(graph.cardChoice())
+
+    override val cardChoice: CardChoice
+        get() = choice.value
+
+    init {
+        // Only the graph's flows: nothing of this class is read here.
+        viewModelScope.launch {
+            combine(graph.cardTerminals, graph.settings.device) { terminals, prefs -> CardTerminals.choice(terminals, prefs.cardTerminal) }
+                .collect { choice.value = it }
+        }
+    }
+
     override fun loadPhoto(url: String) = dishPhotos.load(url)
 
-    /** On every visit: whether the till is on, what is open, and what has sold out since. */
+    /** On every visit: whether the till is on, what is open, and what has sold out since; and the S-POS phones. */
     fun look() {
         step { till.refresh() }
+        viewModelScope.launch { graph.refreshCardTerminals() }
         loadMenu()
+    }
+
+    /**
+     * The ids of the Anfangsbestand and of the Geldtransit with it: kept
+     * until both are booked, so a tap again after a lost answer books the
+     * same entries, never a second float or a second trip to the safe.
+     */
+    private var openId: String? = null
+    private var safeId: String? = null
+
+    override fun openTill() {
+        val day = state.value.status?.till ?: return
+        if (!day.canOpen) return
+        val open = _view.value.morningOpen(day) ?: return
+        book(open.opening, open.toSafe)
+    }
+
+    override fun loadCarryOver(day: String) {
+        if (_view.value.carryOver?.let { it.first == day && it.second != null } == true) return
+        val date = runCatching { LocalDate.parse(day) }.getOrNull() ?: return
+        viewModelScope.launch {
+            val expected =
+                try {
+                    graph.kassenbuch.drawer(date)?.expected
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    // The usual float alone, so the counter is not stopped; the next visit asks again.
+                    graph.logger.warn("Reading the drawer of $day failed: ${e.javaClass.simpleName}")
+                    null
+                }
+            _view.update { it.copy(carryOver = day to expected) }
+        }
+    }
+
+    /**
+     * Today's Anfangsbestand [opening]; then [toSafe] of it as Geldtransit to
+     * the safe. A float booked meanwhile on another device opens the till all
+     * the same, and nothing goes to the safe on its behalf.
+     */
+    private fun book(opening: Double, toSafe: Double) {
+        if (_view.value.opening) return
+        val open = openId ?: UUID.randomUUID().toString().also { openId = it }
+        val safe = safeId ?: UUID.randomUUID().toString().also { safeId = it }
+        _view.update { it.copy(opening = true, openError = null) }
+        viewModelScope.launch {
+            val error =
+                try {
+                    val ours =
+                        try {
+                            graph.kassenbuch.add(open, CashBookKind.OPENING, opening, null, null)
+                            true
+                        } catch (e: CashBookException) {
+                            if (e.reason != CashBookError.OPENING_TWICE) throw e
+                            false
+                        }
+                    if (ours && toSafe > 0) graph.kassenbuch.add(safe, CashBookKind.TRANSIT_OUT, toSafe, null, CashBookPlace.SAFE)
+                    null
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    failureText(app, e)
+                }
+            if (error == null) {
+                openId = null
+                safeId = null
+            }
+            _view.update { it.copy(opening = false, openError = error) }
+            // Not after a failure: the form stays, and a tap again books the rest under the same ids.
+            if (error == null) step { till.refresh() }
+        }
     }
 
     override fun loadMenu() {
@@ -218,7 +356,14 @@ class TillViewModel(application: Application) : AndroidViewModel(application), T
 
     override fun cardPaid() = step { till.cardPaid() }
 
+    override fun cardPaidOn(terminal: CardTerminal?, tip: Double?) {
+        terminal?.let { graph.rememberCardTerminal(it) }
+        step { till.cardPaid(terminal, tip) }
+    }
+
     override fun cardDeclined() = step { till.cardDeclined() }
+
+    override fun cardChecked() = till.cardChecked()
 
     override fun back() = step { till.back() }
 
@@ -247,19 +392,7 @@ class TillViewModel(application: Application) : AndroidViewModel(application), T
         if (_view.value.printing) return
         _view.update { it.copy(printing = true, printed = false, printError = null) }
         viewModelScope.launch {
-            val failure =
-                try {
-                    graph.printReceipt(order)
-                    null
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: NeedsServerUpdateException) {
-                    app.getString(R.string.till_print_old)
-                } catch (e: PrinterException) {
-                    app.getString(R.string.till_print_failed, e.message.orEmpty())
-                } catch (e: Exception) {
-                    failureText(app, e)
-                }
+            val failure = printOutcome(app) { graph.printReceipt(order) }
             _view.update { it.copy(printing = false, printed = failure == null, printError = failure) }
         }
     }
@@ -292,6 +425,9 @@ fun TillScreen(
     navigation: @Composable () -> Unit,
     leaving: Leaving = remember { Leaving() },
     model: TillViewModel = viewModel(),
+    storno: StornoViewModel = viewModel(),
+    /** "Kassenbuch" on the bar while the till is shut: where it is opened again or was closed (#114). */
+    onKassenbuch: (() -> Unit)? = null,
 ) {
     val state by model.state.collectAsStateWithLifecycle()
     val view by model.view.collectAsStateWithLifecycle()
@@ -299,7 +435,9 @@ fun TillScreen(
     LaunchedEffect(Unit) { model.look() }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { model.rank() }
     LaunchedEffect(state.sale?.id, state.step) { if (state.step == TillStep.DONE) model.awaitReceipt() }
-    TillContent(state, view, photos, model, onBack, navigation, leaving)
+    TillContent(state, view, photos, model, onBack, navigation, leaving, onStorno = storno::open, onKassenbuch = onKassenbuch)
+    // A sale just paid, taken back at once ("falsch getippt"): the Storno's own receipt follows.
+    StornoDialog(storno, onDone = { _, _ -> })
 }
 
 /**
@@ -317,6 +455,10 @@ internal fun TillContent(
     onBack: () -> Unit,
     navigation: @Composable () -> Unit,
     leaving: Leaving = remember { Leaving() },
+    /** "Storno" on the paid sale; null where nothing can be taken back (the previews). */
+    onStorno: ((StornoTarget) -> Unit)? = null,
+    /** The way to the Kassenbuch while the till is shut; null in the previews. */
+    onKassenbuch: (() -> Unit)? = null,
 ) {
     val sale = state.sale
     var aborting by remember(sale?.id) { mutableStateOf(false) }
@@ -328,7 +470,7 @@ internal fun TillContent(
     BackHandler { if (state.step == TillStep.CASH) model.back() else leave(onBack) }
     leaving.Ask(leave)
 
-    Scaffold(topBar = { TillHeader(state, model, navigation) }) { padding ->
+    Scaffold(topBar = { TillHeader(state, model, navigation, onKassenbuch) }) { padding ->
         Box(Modifier.fillMaxSize().padding(padding)) {
             when (state.step) {
                 TillStep.DISHES ->
@@ -337,7 +479,7 @@ internal fun TillContent(
                 TillStep.PAY -> if (sale != null) TillPayPane(state, sale, model, onAbort = { aborting = true })
                 TillStep.CASH -> if (sale != null) TillCashPane(state, sale, model)
                 TillStep.CARD -> if (sale != null) TillCardPane(state, sale, model)
-                TillStep.DONE -> if (sale != null) TillDonePane(state, sale, view, model)
+                TillStep.DONE -> if (sale != null) TillDonePane(state, sale, view, model, onStorno)
             }
         }
     }
@@ -357,7 +499,7 @@ internal fun TillContent(
 
 /** The bar, in its own colour while it is only training, and why. */
 @Composable
-private fun TillHeader(state: TillState, model: TillActions, navigation: @Composable () -> Unit) {
+private fun TillHeader(state: TillState, model: TillActions, navigation: @Composable () -> Unit, onKassenbuch: (() -> Unit)? = null) {
     val sale = state.sale
     val training = state.training || sale?.training == true
     SlimHeader(
@@ -365,6 +507,9 @@ private fun TillHeader(state: TillState, model: TillActions, navigation: @Compos
         navigation,
         note =
             when {
+                // Not opened, or closed for the evening (20261204100000): the Kassenbuch says how.
+                !training && state.status?.shut == TillShut.NOT_OPEN -> stringResource(R.string.till_not_open_strip)
+                !training && state.status?.shut == TillShut.CLOSED -> stringResource(R.string.till_closed_strip)
                 !training -> null
                 state.off -> stringResource(R.string.till_off_strip)
                 else -> stringResource(R.string.till_training_strip)
@@ -372,6 +517,12 @@ private fun TillHeader(state: TillState, model: TillActions, navigation: @Compos
         tint = training,
         busy = state.busy,
         action = {
+            // Shut: one tap to where it is opened again, or where the close is (#114).
+            if (!training && state.status?.shut != null && onKassenbuch != null) {
+                TextButton(onClick = onKassenbuch) {
+                    Text(stringResource(R.string.till_to_kassenbuch), style = MaterialTheme.typography.titleMedium)
+                }
+            }
             // Off, there is nothing to choose: the bar says why.
             if (state.step == TillStep.DISHES && !state.off && state.available != false) {
                 FilterChip(
@@ -422,6 +573,15 @@ internal fun tillProblemText(context: Context, problem: TillProblem): String =
                     CounterError.STALE -> R.string.till_stale
                     CounterError.NO_SPLIT -> R.string.till_no_split
                     CounterError.DISMISSED -> R.string.till_dismissed
+                    CounterError.CARD_TERMINAL -> R.string.till_card_terminal
+                    CounterError.TIP -> R.string.till_tip
+                    CounterError.FREE_LINE -> R.string.till_free_refused
+                    CounterError.PFAND -> R.string.till_pfand_refused
+                    CounterError.PAY_OUT -> R.string.till_pay_out_refused
+                    CounterError.DISCOUNT -> R.string.till_discount_refused
+                    CounterError.STAFF_MEAL -> R.string.till_staff_meal_refused
+                    CounterError.NOT_OPEN -> R.string.till_not_open
+                    CounterError.CLOSED -> R.string.till_closed
                 }
             )
     }

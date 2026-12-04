@@ -28,6 +28,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -206,8 +207,15 @@ private fun StopCard(
                                 OutlinedButton(onClick = { actions.call(order.phone) }) { Text(stringResource(R.string.driver_call)) }
                             }
                             if (Payment.asks(order)) {
+                                // "Karte" names the S-POS phone: one tap on this phone's usual one.
+                                val cardChoice by actions.cardChoice.collectAsState()
                                 for (method in PaymentMethod.DOOR) {
-                                    Button(onClick = { actions.deliver(order, method) }) { Text(paymentLabel(context, method)) }
+                                    if (method == PaymentMethod.CARD) {
+                                        // What S-POS charged is asked; more than the bill is the tip (#111).
+                                        CardButton(cardChoice, order.total) { terminal, tip -> actions.deliverByCard(order, terminal, tip) }
+                                    } else {
+                                        Button(onClick = { actions.deliver(order, method) }) { Text(paymentLabel(context, method)) }
+                                    }
                                 }
                             } else {
                                 Button(onClick = { actions.moveOn(order) }) { Text(stepLabel(context, order, OrderStep.Done())) }
@@ -249,6 +257,16 @@ private fun Where(order: StaffOrder, onRoute: (() -> Unit)? = null) {
         modifier = if (onRoute != null) Modifier.clickable(onClick = onRoute) else Modifier,
     )
     StaffQueue.doorNote(order)?.let { Note(stringResource(R.string.door_note), it, MaterialTheme.colorScheme.surfaceVariant) }
+    // The name on the bell, and whatever the customer wrote that helps find the door.
+    if (order.customerName.isNotBlank()) {
+        Text(order.customerName, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
+    }
+    if (order.notes.isNotBlank()) {
+        Note(stringResource(R.string.customer_note), order.notes, MaterialTheme.colorScheme.surfaceVariant)
+    }
+    if (order.unverifiedAddress) {
+        Text(stringResource(R.string.unverified_address), color = toneColor(Tone.SOON), fontWeight = FontWeight.SemiBold)
+    }
     OnlineLine(order)
     // Held online, not paid yet: the line above says there is nothing to collect.
     if (order.paymentMethod != PaymentMethod.ONLINE) {
