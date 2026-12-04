@@ -65,6 +65,8 @@ class PrintStationTest {
         override suspend fun testTicket(lang: String) = ByteArray(0)
 
         override suspend fun receipt(order: String, lang: String): ByteArray? = error("a station prints no receipts")
+
+        override suspend fun stornoReceipt(order: String, lang: String): ByteArray? = error("a station prints no receipts")
     }
 
     private class FakePrinter : TicketPrinter {
@@ -261,6 +263,21 @@ class PrintStationTest {
         assertTrue(printer.printed.isEmpty())
         advanceTimeBy(1.seconds)
         assertEquals(listOf("ticket order-9"), printer.printed)
+    }
+
+    @Test
+    fun `an order paid online prints when it first shows up, though a newer one printed before it`() = runTest {
+        backend.queue += order(58, isNew = true)
+        val changes = MutableSharedFlow<Unit>()
+        backgroundScope.launch { station().run(changes) }
+        runCurrent()
+        assertEquals(listOf("ticket order-58"), printer.printed)
+
+        // Number 57 was being paid for until now: to this device it is new.
+        backend.queue += order(57, isNew = true)
+        changes.emit(Unit)
+        advanceTimeBy(2.seconds)
+        assertEquals(listOf("ticket order-58", "ticket order-57"), printer.printed)
     }
 
     @Test

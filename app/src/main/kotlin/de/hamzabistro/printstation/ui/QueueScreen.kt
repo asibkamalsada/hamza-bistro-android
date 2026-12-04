@@ -54,6 +54,8 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.hamzabistro.printstation.R
 import de.hamzabistro.printstation.core.CancelReason
+import de.hamzabistro.printstation.core.CardChoice
+import de.hamzabistro.printstation.core.CardTerminal
 import de.hamzabistro.printstation.core.Driver
 import de.hamzabistro.printstation.core.OrderStatus
 import de.hamzabistro.printstation.core.PauseWhat
@@ -218,6 +220,7 @@ private fun queueStatus(state: StaffState, viewModel: StaffViewModel): QueueStat
         addressFailing = state.addressFailing,
         failedEmail = ops.failedEmail,
         notifyFailingSince = ops.notifyFailingSince,
+        paymentClaims = ops.paymentClaims,
     )
 }
 
@@ -235,6 +238,7 @@ fun StaffEvents(viewModel: StaffViewModel, snackbar: SnackbarHostState) {
                         StepFailure.Moved -> resources.getString(R.string.order_moved)
                         StepFailure.NotDelayable -> resources.getString(R.string.order_not_delayable)
                         StepFailure.PaymentLocked -> resources.getString(R.string.payment_locked)
+                        StepFailure.OnlineHoldLost -> resources.getString(R.string.online_lost_step)
                         StepFailure.NotPackable -> resources.getString(R.string.order_not_packable)
                         is StepFailure.Failed -> resources.getString(R.string.step_failed, failure.reason)
                     }
@@ -384,6 +388,11 @@ internal class Actions(private val context: Context, private val viewModel: Staf
     override fun moveOn(order: StaffOrder) = viewModel.moveOn(order)
 
     override fun deliver(order: StaffOrder, payment: PaymentMethod) = viewModel.deliver(order, payment)
+
+    override val cardChoice: StateFlow<CardChoice>
+        get() = viewModel.cardChoice
+
+    override fun deliverByCard(order: StaffOrder, terminal: CardTerminal?, tip: Double?) = viewModel.deliverByCard(order, terminal, tip)
 
     override fun cancel(order: StaffOrder, reason: CancelReason?) = viewModel.cancel(order, reason)
 

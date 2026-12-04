@@ -46,7 +46,55 @@ data class CounterStatus(
     val open: Int = 0,
     /** Open from an earlier day: they stop the next real sale. */
     val stale: Int = 0,
-)
+    /** Opened and closed (20261204100000); null before. */
+    val till: TillDay? = null,
+) {
+    /** Why a real sale would be refused now, or null. */
+    val shut: TillShut?
+        get() = till?.shut
+}
+
+/** counter_status().till: whether the drawer is opened, or closed for the evening. */
+@Serializable
+data class TillDay(
+    val opened: Boolean = false,
+    @SerialName("require_open") val requireOpen: Boolean = false,
+    val closed: TillClosing? = null,
+    /** What the last close before today left in the drawer: the float to offer (#112). */
+    val carry: Double? = null,
+    /** The last day before today that was opened and never closed by hand (YYYY-MM-DD), or null. */
+    val unclosed: String? = null,
+) {
+    /** The float is not booked today and the till is not closed: "Kasse öffnen" is offered (#112). */
+    val canOpen: Boolean
+        get() = !opened && closed == null
+
+    /**
+     * The day before ended at midnight without the evening count (#112): the
+     * drawer still holds that day's takings, so [carry], an older close's, is
+     * not what is in it.
+     */
+    val afterUnclosed: Boolean
+        get() = canOpen && unclosed != null
+
+    val shut: TillShut?
+        get() =
+            when {
+                !requireOpen -> null
+                closed != null -> TillShut.CLOSED
+                !opened -> TillShut.NOT_OPEN
+                else -> null
+            }
+}
+
+/** Why the till takes no real sale now. */
+enum class TillShut {
+    /** No float booked today. */
+    NOT_OPEN,
+
+    /** Closed for the evening. */
+    CLOSED,
+}
 
 /** What a basket comes to at the counter, the deal of the day taken off. */
 @Serializable
@@ -64,6 +112,12 @@ data class CounterLine(
     val price: Double = 0.0,
     val deposit: Double = 0.0,
     val qty: Int = 1,
+    /**
+     * "free" or "pfand_back" for a line that is no dish (20261128210000),
+     * "rabatt" or "personal" for what was taken off the goods
+     * (20261205100000); null for a dish.
+     */
+    val kind: String? = null,
 )
 
 /** What the receipt knows of the TSE: receipt_tse() in hamza-bistro-web. */
@@ -119,6 +173,10 @@ data class CounterSale(
     /** "card" while the card terminal is being asked. */
     @SerialName("pending_method") val pendingMethod: String? = null,
     @SerialName("payment_method") val paymentMethod: String? = null,
+    /** The S-POS phone a card-paid sale went through; null when none was named. */
+    @SerialName("card_terminal_id") val cardTerminalId: Int? = null,
+    /** The tip paid on the card on top of [total] (20261128110000). */
+    val tip: Double = 0.0,
     @SerialName("opened_at") @Serializable(with = InstantSerializer::class) val openedAt: Instant? = null,
     @SerialName("opened_by") val openedBy: String = "",
     /** The name of the device it was rung up on. */
@@ -130,6 +188,8 @@ data class CounterSale(
     /** The TSE knows of it. */
     val signing: Boolean = false,
     @SerialName("tse") val receipt: CounterReceipt? = null,
+    /** A paper Notbeleg entered after a Kassenausfall (20261128140000); null for a sale rung up here. */
+    val late: LateMark? = null,
 ) {
     val state: SaleState
         get() =
@@ -145,9 +205,30 @@ data class CounterSale(
 
     val payment: CounterPayment?
         get() = CounterPayment.entries.firstOrNull { it.wire == paymentMethod }
+
+    /** Nothing to take: Pfand paid out, in cash only (HB521). */
+    val payOut: Boolean
+        get() = CounterSales.cents(total) <= 0
+
+    /** Exactly 0,00: a Personalessen (20261205100000). Closed in cash, no money moves. */
+    val nothingToPay: Boolean
+        get() = CounterSales.cents(total) == 0L
+
+    /** A Personalessen: its last line takes all the goods off. */
+    val staffMeal: Boolean
+        get() = lines.any { it.kind == TillExtras.KIND_STAFF_MEAL }
 }
 
 /** Why the till refused, by its error code. */
+/** The Notbeleg a counter sale was entered from, after a Kassenausfall. */
+@Serializable
+data class LateMark(
+    val slip: Int,
+    /** The outage note's id. */
+    val outage: String? = null,
+    @SerialName("entered_at") @Serializable(with = InstantSerializer::class) val enteredAt: Instant? = null,
+)
+
 enum class CounterError(val code: String) {
     /** 42501: the account is not staff (any more). */
     NOT_STAFF("42501"),
@@ -180,7 +261,37 @@ enum class CounterError(val code: String) {
     NO_SPLIT("HB495"),
 
     /** HB496: somebody gave up on its TSE transaction: abort it, ring it up again. */
-    DISMISSED("HB496");
+    DISMISSED("HB496"),
+
+    /** HB506: an S-POS phone with cash, or one that is not in the list (any more). */
+    CARD_TERMINAL("HB506"),
+
+    /** HB507: a tip with cash, or one that is not 0,01 to 50,00 €. */
+    TIP("HB507"),
+
+    /** HB519: a free line the till does not take: text, 0,01 to 20,00 €, 7 or 19 %. */
+    FREE_LINE("HB519"),
+
+    /** HB520: Pfand back that is not 1 to 99 bottles at 0,25, 0,15 or 0,08 €. */
+    PFAND("HB520"),
+
+    /** HB521: a sale of 0,00 € or less is paid out in cash, never by card. */
+    PAY_OUT("HB521"),
+
+    /**
+     * HB560: a Rabatt the till does not take: a reason, a whole 1 to 100 %
+     * or 0,01 € up to the goods; goods to take it off; one per sale.
+     */
+    DISCOUNT("HB560"),
+
+    /** HB561: a Personalessen needs a reason and something to eat or drink; one per sale. */
+    STAFF_MEAL("HB561"),
+
+    /** HB546: the till is not opened today: the float first, in the Kassenbuch. */
+    NOT_OPEN("HB546"),
+
+    /** HB547: the till is closed for today: reopen it in the Kassenbuch. */
+    CLOSED("HB547");
 
     companion object {
         fun of(code: String?): CounterError? =
@@ -217,6 +328,10 @@ object CounterSales {
 
     fun items(lines: List<BasketLine>): JsonArray = buildJsonArray {
         for (line in lines) {
+            line.extra?.let {
+                add(it.toJson(line.qty))
+                continue
+            }
             add(buildJsonObject {
                 put("id", line.dish.id)
                 put("qty", line.qty)
@@ -233,6 +348,22 @@ object CounterSales {
             put("p_device", device.toJson())
             put("p_expected_total", expectedTotal?.let { JsonPrimitive(it) } ?: JsonNull)
             put("p_test", training)
+        }
+
+    /**
+     * "Bar" or "Karte bezahlt". The S-POS phone goes only with a card, and
+     * only when one was picked: a database before 20261128100000 knows no
+     * p_card_terminal, and without it pays as before, phone unknown. The tip
+     * the same way: only with a card and only when there is one, since a
+     * database before 20261128110000 knows no p_tip.
+     */
+    fun payBody(id: String, method: CounterPayment, device: CounterDevice, cardTerminal: Int?, tip: Double? = null): JsonObject =
+        buildJsonObject {
+            put("p_id", id)
+            put("p_method", method.wire)
+            put("p_device", device.toJson())
+            if (method == CounterPayment.CARD) cardTerminal?.let { put("p_card_terminal", it) }
+            Tips.sent(tip, method == CounterPayment.CARD)?.let { put("p_tip", it) }
         }
 
     /** The till's refusal as a [CounterException]; null for anything else. */
@@ -282,8 +413,11 @@ interface CounterBackend {
     /** Whether the card terminal is being asked. Books nothing. */
     suspend fun cardPending(id: String, pending: Boolean): CounterSale
 
-    /** The money is there. */
-    suspend fun pay(id: String, method: CounterPayment): CounterSale
+    /**
+     * The money is there; by card, on [cardTerminal] when one was picked
+     * (20261128100000), with [tip] on top when there is one (20261128110000).
+     */
+    suspend fun pay(id: String, method: CounterPayment, cardTerminal: Int? = null, tip: Double? = null): CounterSale
 
     suspend fun abort(id: String): CounterSale
 
@@ -321,12 +455,8 @@ class SupabaseCounterBackend internal constructor(private val rest: SupabaseRest
             put("p_method", if (pending) JsonPrimitive(CounterPayment.CARD.wire) else JsonNull)
         })
 
-    override suspend fun pay(id: String, method: CounterPayment): CounterSale =
-        sale("counter_sale_pay", buildJsonObject {
-            put("p_id", id)
-            put("p_method", method.wire)
-            put("p_device", device().toJson())
-        })
+    override suspend fun pay(id: String, method: CounterPayment, cardTerminal: Int?, tip: Double?): CounterSale =
+        sale("counter_sale_pay", CounterSales.payBody(id, method, device(), cardTerminal, tip))
 
     override suspend fun abort(id: String): CounterSale =
         sale("counter_sale_abort", buildJsonObject {

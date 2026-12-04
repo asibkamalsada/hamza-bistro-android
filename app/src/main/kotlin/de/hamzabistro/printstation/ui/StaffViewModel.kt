@@ -9,6 +9,9 @@ import de.hamzabistro.printstation.core.AlarmDecision
 import de.hamzabistro.printstation.core.AlarmPolicy
 import de.hamzabistro.printstation.core.AppRelease
 import de.hamzabistro.printstation.core.CancelReason
+import de.hamzabistro.printstation.core.CardChoice
+import de.hamzabistro.printstation.core.CardTerminal
+import de.hamzabistro.printstation.core.CardTerminals
 import de.hamzabistro.printstation.core.Driver
 import de.hamzabistro.printstation.core.FailedEmail
 import de.hamzabistro.printstation.core.InstallState
@@ -20,6 +23,7 @@ import de.hamzabistro.printstation.core.OrderStatus
 import de.hamzabistro.printstation.core.OrderStep
 import de.hamzabistro.printstation.core.PauseWhat
 import de.hamzabistro.printstation.core.Payment
+import de.hamzabistro.printstation.core.PaymentClaim
 import de.hamzabistro.printstation.core.PaymentMethod
 import de.hamzabistro.printstation.core.QueueState
 import de.hamzabistro.printstation.core.ShopHours
@@ -80,12 +84,14 @@ data class StaffState(
         get() = StaffQueue.delayableAll(queue.orders, StaffQueue.DELAY_ALL_MINUTES, now)
 }
 
-/** The monitoring's lines above the queue; both null while all is well, or not known. */
+/** The monitoring's lines above the queue; null or empty while all is well, or not known. */
 data class OpsAlerts(
     /** "Die E-Mail zu #57 ging nicht raus …": red, and a tap opens the order. */
     val failedEmail: FailedEmail? = null,
     /** "Benachrichtigungen gestört": since when notify-order has failed. Amber. */
     val notifyFailingSince: Instant? = null,
+    /** "Online-Zahlung offen: #57": red. */
+    val paymentClaims: List<PaymentClaim> = emptyList(),
 )
 
 /** What happened that the screen should say once. */
@@ -201,8 +207,9 @@ class StaffViewModel(application: Application) : AndroidViewModel(application) {
     private val opsRead = MutableStateFlow(OpsAlerts())
 
     /**
-     * The two monitoring lines above the queue (hamza-bistro-web#92): a
-     * customer email that failed on its retry too, and notify-order failing.
+     * The monitoring lines above the queue (hamza-bistro-web#92): a customer
+     * email that failed on its retry too, notify-order failing, and the
+     * online payments that are not settled (hamza-bistro-web#82).
      * Read again whenever the queue is; nothing on a database without them.
      */
     val ops: StateFlow<OpsAlerts> =
@@ -234,6 +241,16 @@ class StaffViewModel(application: Application) : AndroidViewModel(application) {
                 graph.logger.warn("Reading the ops status failed: ${e.javaClass.simpleName}")
             }
         }
+        launch {
+            try {
+                val claims = graph.ops.paymentClaims().orEmpty()
+                opsRead.update { it.copy(paymentClaims = claims) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                graph.logger.warn("Reading the open online payments failed: ${e.javaClass.simpleName}")
+            }
+        }
     }
 
     private val _events = MutableStateFlow<StaffEvent?>(null)
@@ -251,7 +268,7 @@ class StaffViewModel(application: Application) : AndroidViewModel(application) {
 
     /**
      * Out of the door or onto the counter; then delivered or collected,
-     * with the one button an order paid online keeps.
+     * with the one button an order held online keeps.
      */
     fun moveOn(order: StaffOrder) =
         graph.steps.take(
@@ -266,6 +283,25 @@ class StaffViewModel(application: Application) : AndroidViewModel(application) {
      * wrong one of the two taken back records nothing.
      */
     fun deliver(order: StaffOrder, payment: PaymentMethod) = graph.steps.take(order, Payment.done(order, payment, graph.deviceLabel()))
+
+    /** The S-POS phones, switched-off ones included (hamza-bistro-web 20261128100000). */
+    val cardTerminals: StateFlow<List<CardTerminal>> = graph.cardTerminals
+
+    /** What "Karte" does on this device: the S-POS phones in use and the one it remembers. */
+    val cardChoice: StateFlow<CardChoice> =
+        combine(graph.cardTerminals, graph.settings.device) { terminals, prefs -> CardTerminals.choice(terminals, prefs.cardTerminal) }
+            .stateIn(viewModelScope, SharingStarted.Eagerly, graph.cardChoice())
+
+    /**
+     * "Karte" on [terminal], the S-POS phone it went through — remembered as
+     * this device's usual one — or on none named ("unbekannt"), with [tip] on
+     * top of the bill (hamza-bistro-web 20261128110000). Through the undo
+     * window like "Bar".
+     */
+    fun deliverByCard(order: StaffOrder, terminal: CardTerminal?, tip: Double? = null) {
+        terminal?.let { graph.rememberCardTerminal(it) }
+        graph.steps.take(order, Payment.done(order, PaymentMethod.CARD, graph.deviceLabel(), terminal, tip))
+    }
 
     fun cancel(order: StaffOrder, reason: CancelReason?) = graph.steps.take(order, OrderStep.Cancel(reason))
 
@@ -535,6 +571,8 @@ class StaffViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch { graph.steps.failures.collect { _events.value = StaffEvent.Step(it) } }
         // What is read anyway: collecting liveQueue here would keep the queue running behind the screen.
         viewModelScope.launch { graph.queue.state.collect { forgetGone(it.orders) } }
+        // The S-POS phones "Karte" offers: once per screen, and the Kassensturz reads them again.
+        viewModelScope.launch { graph.refreshCardTerminals() }
     }
 
     private companion object {
