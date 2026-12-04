@@ -1270,7 +1270,7 @@
     <string name="storno_refund">Zurück:</string>
     <string name="storno_confirm">Stornieren und %1$s zurückgeben</string>
     <string name="storno_hint_cash">Gib das Geld bar aus der Kasse zurück.</string>
-    <string name="storno_hint_card">Erstatte den Betrag am Kartenterminal.</string>
+    <string name="storno_hint_card">Nur auf die Karte, nie bar: auf demselben S-POS-Telefon unter Transaktionen die Zahlung stornieren (dieselbe Karte), nach dem Kassenschnitt als Gutschrift. Das Trinkgeld bleibt.</string>
     <string name="storno_hint_online">Erstatte den Betrag im Stripe-Dashboard.</string>
     <string name="storno_done">Storniert · Storno-Beleg #%1$d</string>
     <string name="storno_unsigned">Ohne Signatur gebucht: Die TSE kannte diesen Verkauf nicht. Auch in der anderen Kasse stornieren.</string>
@@ -1457,4 +1457,16 @@
     <string name="card_hint_over">%1$s: %2$s mehr. In S-POS ohne Kassenbuchung, oder vertippt?</string>
     <string name="card_hint_short">%1$s: %2$s weniger. Vertippt, oder eine Erstattung in S-POS, die die Kasse nicht kennt?</string>
     <string name="card_hint_orders">%1$s Bestellungen: %2$s</string>
+    <string name="card_charged_title">In S-POS abgebucht</string>
+    <string name="card_charged_bill">Betrag: %1$s</string>
+    <string name="card_charged_only_success">Nur wenn S-POS \"Zahlung erfolgreich\" zeigt.</string>
+    <string name="card_charged_field">In S-POS abgebucht</string>
+    <string name="card_charged_book">Buchen</string>
+    <string name="card_charged_none">Den Betrag eingeben, den S-POS zeigt.</string>
+    <string name="card_charged_exact">Genau der Betrag.</string>
+    <string name="card_charged_tip">Davon Trinkgeld: %1$s</string>
+    <string name="card_charged_short">Es fehlen %1$s: zweite Zahlung in S-POS über den Rest, dann die Summe beider eintragen.</string>
+    <string name="card_charged_too_much">Mehr als Betrag plus %1$s Trinkgeld: in S-POS stornieren und neu abbuchen.</string>
+    <string name="till_card_interrupted">Kartenzahlung unterbrochen: erst in S-POS unter Transaktionen nachsehen. \"Karte bezahlt\" nur, wenn sie dort ist, \"Abgelehnt\" nur, wenn nicht.</string>
+    <string name="till_card_checked">In S-POS nachgesehen</string>
 </resources>

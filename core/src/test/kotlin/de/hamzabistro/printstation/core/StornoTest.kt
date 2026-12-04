@@ -56,7 +56,7 @@ class StornoTest {
 
     @Test
     fun `the money goes back the way it was paid, or in cash`() {
-        assertEquals(listOf(RefundMethod.CARD, RefundMethod.CASH), Stornos.refundMethods(PaymentMethod.CARD))
+        assertEquals(listOf(RefundMethod.CARD), Stornos.refundMethods(PaymentMethod.CARD), "a card sale goes back on the card only")
         assertEquals(listOf(RefundMethod.ONLINE, RefundMethod.CASH), Stornos.refundMethods(PaymentMethod.ONLINE))
         assertEquals(listOf(RefundMethod.CASH), Stornos.refundMethods(PaymentMethod.CASH))
         assertEquals(listOf(RefundMethod.CASH), Stornos.refundMethods(null))

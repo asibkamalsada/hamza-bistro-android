@@ -38,18 +38,36 @@ internal fun offeredTerminals(choice: CardChoice): List<CardTerminal> =
 /**
  * "Karte" at the door: one tap on this device's usual phone ("Karte · S-POS 2",
  * and "anderes S-POS" beside it), a pick with none, and as before with no
- * list. [onPaid] gets the phone, null for none.
+ * list. Then "In S-POS abgebucht" (#111), filled with the bill [total]: more
+ * is the tip, less is refused. [onPaid] gets the phone (null for none) and
+ * the tip (null for none).
  */
 @Composable
-internal fun CardButton(choice: CardChoice, modifier: Modifier = Modifier, enabled: Boolean = true, onPaid: (CardTerminal?) -> Unit) {
+internal fun CardButton(
+    choice: CardChoice,
+    total: Double,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    onPaid: (CardTerminal?, Double?) -> Unit,
+) {
     val context = LocalContext.current
     var picking by rememberSaveable { mutableStateOf(false) }
+    // The phone it went through, kept while S-POS's amount is asked; asking while true.
+    var asking by rememberSaveable { mutableStateOf(false) }
+    var terminalId by rememberSaveable { mutableStateOf<Int?>(null) }
+    val terminals = offeredTerminals(choice)
     Button(
         onClick = {
             when (choice) {
-                is CardChoice.Usual -> onPaid(choice.terminal)
+                is CardChoice.Usual -> {
+                    terminalId = choice.terminal.id
+                    asking = true
+                }
                 is CardChoice.Ask -> picking = true
-                CardChoice.NoList -> onPaid(null)
+                CardChoice.NoList -> {
+                    terminalId = null
+                    asking = true
+                }
             }
         },
         modifier = modifier,
@@ -62,60 +80,23 @@ internal fun CardButton(choice: CardChoice, modifier: Modifier = Modifier, enabl
     }
     if (picking) {
         CardTerminalDialog(
-            offeredTerminals(choice),
+            terminals,
             onPick = { terminal ->
                 picking = false
-                onPaid(terminal)
+                terminalId = terminal.id
+                asking = true
             },
             onDismiss = { picking = false },
         )
     }
-}
-
-/**
- * "Trinkgeld" at the door (hamza-bistro-web 20261128110000): the customer
- * pays more than the bill [total] on the card. Asks what S-POS charged,
- * then pays by card as [CardButton] does — on this device's usual phone,
- * or the one picked — with the difference as the tip. [onPaid] gets the
- * phone (null for none) and the tip (null for none).
- */
-@Composable
-internal fun CardTipButton(choice: CardChoice, total: Double, enabled: Boolean = true, onPaid: (CardTerminal?, Double?) -> Unit) {
-    var tipping by rememberSaveable { mutableStateOf(false) }
-    // The tip said, kept while the phone is picked.
-    var tip by rememberSaveable { mutableStateOf<Double?>(null) }
-    var picking by rememberSaveable { mutableStateOf(false) }
-    TextButton(onClick = { tipping = true }, enabled = enabled) { Text(stringResource(R.string.tip_add)) }
-    if (tipping) {
-        TipDialog(
+    if (asking) {
+        CardChargedDialog(
             total,
-            onTip = { given ->
-                tipping = false
-                val paid = given.takeIf { it > 0.0 }
-                when (choice) {
-                    is CardChoice.Usual -> onPaid(choice.terminal, paid)
-                    is CardChoice.Ask -> {
-                        tip = paid
-                        picking = true
-                    }
-                    CardChoice.NoList -> onPaid(null, paid)
-                }
+            onBook = { tip ->
+                asking = false
+                onPaid(terminals.firstOrNull { it.id == terminalId }, tip)
             },
-            onDismiss = { tipping = false },
-        )
-    }
-    if (picking) {
-        CardTerminalDialog(
-            offeredTerminals(choice),
-            onPick = { terminal ->
-                picking = false
-                onPaid(terminal, tip)
-                tip = null
-            },
-            onDismiss = {
-                picking = false
-                tip = null
-            },
+            onDismiss = { asking = false },
         )
     }
 }
