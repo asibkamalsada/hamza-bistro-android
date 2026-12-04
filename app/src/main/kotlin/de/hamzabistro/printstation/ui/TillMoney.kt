@@ -582,5 +582,7 @@ private fun TillPaid(state: TillState, sale: CounterSale, view: TillView, size: 
 private fun TillReceiptNotes(state: TillState, sale: CounterSale, model: TillActions) {
     val receipt = sale.receipt
     if (receipt == null) TillNote(stringResource(R.string.till_no_receipt)) else ReceiptStatus(receipt, state.stoppedWaiting)
+    // Bewirtungsbeleg and "Rechnung an …" (#113): for a signed sale, once its order is there.
+    if (receipt != null) sale.orderId?.let { SaleExtras(SaleRef(it, sale.number, sale.total), copy = false) }
     if (!model.canPrint) Text(stringResource(R.string.till_no_printer), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }

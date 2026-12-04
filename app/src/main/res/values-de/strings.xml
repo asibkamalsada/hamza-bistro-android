@@ -1395,6 +1395,32 @@
     <string name="report_months_web_orders">Online-Bestellungen</string>
     <string name="report_months_new_share">Neukunden %</string>
     <string name="report_growth_needs_update">Fortschritt und Kunden kommen mit dem Server-Update (20261128180000_growth_report).</string>
+
+    <!-- Bewirtungsbeleg und Rechnung an … (#113) -->
+    <string name="bewirtung_print">Bewirtungsbeleg</string>
+    <string name="bewirtung_print_for">Bewirtungsbeleg drucken für %1$s</string>
+    <string name="bewirtung_printed">Bewirtungsbeleg gedruckt.</string>
+    <string name="invoice_open">Rechnung an …</string>
+    <string name="invoice_open_for">Rechnung mit Namen für %1$s</string>
+    <string name="invoice_title">Rechnung zu Bestellung #%1$d</string>
+    <string name="invoice_number">Rechnung Nr. %1$s</string>
+    <string name="invoice_on_receipt">Steht jetzt auf dem Beleg: auf Papier und unter dem QR-Code.</string>
+    <string name="invoice_printed">Rechnung gedruckt.</string>
+    <string name="invoice_hint_small">Bis 250 € reicht der Name, die Anschrift ist freiwillig.</string>
+    <string name="invoice_hint_full">Über 250 €: Name und vollständige Anschrift (§ 14 UStG).</string>
+    <string name="invoice_name">Name oder Firma</string>
+    <string name="invoice_address">Anschrift (freiwillig)</string>
+    <string name="invoice_address_needed">Anschrift (Straße, PLZ Ort)</string>
+    <string name="invoice_final">Mit „Rechnung erstellen“ bekommt sie eine Nummer. Name und Anschrift lassen sich danach nicht mehr ändern.</string>
+    <string name="invoice_issue">Rechnung erstellen</string>
+    <string name="invoice_sending">Wird erstellt …</string>
+    <string name="invoice_print">Rechnung drucken</string>
+    <string name="invoice_needs_update">Rechnungen kommen mit dem Server-Update (%1$s).</string>
+    <string name="invoice_not_staff">Nur für Personal.</string>
+    <string name="invoice_bad_text">Name bis 80 Zeichen, Anschrift bis 4 Zeilen und 200 Zeichen.</string>
+    <string name="invoice_needs_address">Über 250 € braucht die Rechnung die Anschrift.</string>
+    <string name="invoice_not_delivered">Nur ein bezahlter, nicht stornierter Verkauf bekommt eine Rechnung.</string>
+    <string name="invoice_already">Dieser Verkauf hat schon eine Rechnung, an jemand anderen.</string>
     <string name="card_reconcile_title">Tagesabgleich S-POS</string>
     <string name="card_reconcile_intro">Auf jedem S-POS-Telefon Transaktionen öffnen und die Tagessumme von heute eintragen, Trinkgeld inklusive.</string>
     <string name="card_reconcile_no_phones">Heute hat kein S-POS-Telefon Geld genommen.</string>
