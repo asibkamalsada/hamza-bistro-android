@@ -49,6 +49,7 @@ import de.hamzabistro.printstation.core.SupabaseStornoBackend
 import de.hamzabistro.printstation.core.SupabaseDevicesBackend
 import de.hamzabistro.printstation.core.SupabaseDishSalesBackend
 import de.hamzabistro.printstation.core.SupabaseHistoryBackend
+import de.hamzabistro.printstation.core.SupabaseInvoiceBackend
 import de.hamzabistro.printstation.core.SupabaseIncomingCallsBackend
 import de.hamzabistro.printstation.core.SupabaseIssuesBackend
 import de.hamzabistro.printstation.core.SupabaseMenuBackend
@@ -152,6 +153,9 @@ class AppGraph(context: Context) {
 
     /** A past sale's receipts, for reprinting from the Verlauf (#110). */
     val receipts = SupabaseReceiptBackend(config, http, sessions)
+
+    /** "Rechnung an …" on a paid sale's receipt (#113). */
+    val invoices = SupabaseInvoiceBackend(config, http, sessions)
 
     /** Kassen-Nachschau: the files a tax inspection is handed (hamza-bistro-web 20261127190000_kassen_nachschau). */
     val nachschau = SupabaseNachschauBackend(config, http, sessions)
@@ -571,6 +575,14 @@ class AppGraph(context: Context) {
         val chosen = settings.printer ?: throw PrinterException("no printer chosen")
         val receipt =
             backend.partStornoReceipt(order, partStorno, TICKET_LANG) ?: throw PrinterException("there is no signed Teilstorno of this order")
+        withTimeoutOrNull(TICKET_TIMEOUT) { printer(chosen.address).print(copied(receipt, copy)) }
+            ?: throw PrinterException("the printer did not answer")
+    }
+
+    /** A sale's receipt as a Bewirtungsbeleg (#113), on this device's printer; "KOPIE" on top for a [copy]. */
+    suspend fun printBewirtung(order: String, copy: Boolean = false) {
+        val chosen = settings.printer ?: throw PrinterException("no printer chosen")
+        val receipt = backend.bewirtungReceipt(order, TICKET_LANG) ?: throw PrinterException("there is no receipt for this sale")
         withTimeoutOrNull(TICKET_TIMEOUT) { printer(chosen.address).print(copied(receipt, copy)) }
             ?: throw PrinterException("the printer did not answer")
     }

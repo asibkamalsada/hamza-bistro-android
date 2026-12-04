@@ -89,6 +89,13 @@ interface PrintBackend {
      */
     suspend fun partStornoReceipt(order: String, partStorno: String, lang: String): ByteArray? =
         throw NeedsServerUpdateException(PartStornos.MIGRATION)
+
+    /**
+     * The sale's receipt as a Bewirtungsbeleg (#113): marked as one, with the
+     * form for the host under it; null when there is none to print. Throws
+     * [NeedsServerUpdateException] when print-ticket does not know it.
+     */
+    suspend fun bewirtungReceipt(order: String, lang: String): ByteArray? = throw NeedsServerUpdateException(Invoices.MIGRATION)
 }
 
 /**
@@ -220,6 +227,19 @@ class SupabasePrintBackend internal constructor(
             }
         ) { response ->
             if (response.header("X-Ticket") != "part-storno-receipt") throw NeedsServerUpdateException(PartStornos.MIGRATION)
+        }
+
+    /** As [receipt]: a print-ticket from before it would send the plain receipt. */
+    override suspend fun bewirtungReceipt(order: String, lang: String): ByteArray? =
+        printTicket(
+            buildJsonObject {
+                put("order", order)
+                put("lang", lang)
+                put("receipt", true)
+                put("bewirtung", true)
+            }
+        ) { response ->
+            if (response.header("X-Ticket") != "bewirtung-receipt") throw NeedsServerUpdateException(Invoices.MIGRATION)
         }
 
     private suspend fun printTicket(body: JsonObject, check: (Response) -> Unit = {}): ByteArray? {
