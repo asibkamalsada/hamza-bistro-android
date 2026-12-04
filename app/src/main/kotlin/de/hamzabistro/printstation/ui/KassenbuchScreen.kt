@@ -369,6 +369,8 @@ private fun closedText(c: TillClosing): String =
 private fun CloseForm(state: KassenbuchState, drawer: CashDrawer, model: KassenbuchViewModel) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(stringResource(R.string.kb_close_intro), style = MaterialTheme.typography.bodyMedium)
+        // The S-POS phones' day totals against the till (#111); never blocks the close.
+        CardReconcileCard(day = null)
         val counted = state.closeCountedParsed
         OutlinedTextField(
             value = state.closeCounted,
