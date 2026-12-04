@@ -681,7 +681,7 @@ private fun Actions(
                     val cardChoice by actions.cardChoice.collectAsState()
                     for (method in PaymentMethod.DOOR) {
                         if (method == PaymentMethod.CARD) {
-                            CardButton(cardChoice, Modifier.weight(1f)) { terminal -> actions.deliverByCard(order, terminal) }
+                            CardButton(cardChoice, order.total, Modifier.weight(1f)) { terminal, tip -> actions.deliverByCard(order, terminal, tip) }
                         } else {
                             Button(onClick = { actions.deliver(order, method) }, modifier = Modifier.weight(1f)) {
                                 Text(paymentLabel(context, method))
@@ -689,10 +689,6 @@ private fun Actions(
                         }
                     }
                 }
-                // More than the bill on the card (hamza-bistro-web 20261128110000):
-                // below the row, which has no room left on a phone.
-                val tipChoice by actions.cardChoice.collectAsState()
-                CardTipButton(tipChoice, order.total) { terminal, tip -> actions.deliverByCard(order, terminal, tip) }
                 DelayButtons(order, actions)
             }
             else -> {

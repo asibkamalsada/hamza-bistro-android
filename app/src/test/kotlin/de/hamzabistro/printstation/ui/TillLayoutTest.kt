@@ -189,6 +189,13 @@ class TillLayoutTest(private val device: TillDevice) {
     }
 
     @Test
+    fun anInterruptedCardPaymentAsksToLookInSPosFirst() {
+        show(f.at(TillStep.CARD).copy(cardInterrupted = true))
+        assertWhole(hasText("Kartenzahlung unterbrochen", substring = true), "note")
+        assertWhole(hasText("In S-POS nachgesehen", substring = true) and hasClickAction(), "looked")
+    }
+
+    @Test
     fun theNextSaleIsOneTapAway() {
         show(f.done(CounterReceipt("0123456789abcdef0123456789abcdef", "signed")))
         assertWhole(hasText("Nächster Verkauf", substring = true) and hasClickAction(), "next")

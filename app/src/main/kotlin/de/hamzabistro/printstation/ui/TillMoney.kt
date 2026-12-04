@@ -51,7 +51,6 @@ import androidx.compose.ui.unit.sp
 import de.hamzabistro.printstation.R
 import de.hamzabistro.printstation.core.CardChoice
 import de.hamzabistro.printstation.core.CardTerminal
-import de.hamzabistro.printstation.core.CashUpText
 import de.hamzabistro.printstation.core.CounterPayment
 import de.hamzabistro.printstation.core.CounterSale
 import de.hamzabistro.printstation.core.CounterSales
@@ -401,21 +400,30 @@ internal fun TillCardPane(state: TillState, sale: CounterSale, model: TillAction
     val choice = model.cardChoice
     val offered = offeredTerminals(choice)
     var picked by remember(sale.id, choice) { mutableStateOf<CardTerminal?>((choice as? CardChoice.Usual)?.terminal) }
-    // A tip on top of the bill (hamza-bistro-web 20261128110000): what S-POS
-    // charged, asked in a dialog; null for none.
-    var tip by remember(sale.id) { mutableStateOf<Double?>(null) }
-    var tipping by remember(sale.id) { mutableStateOf(false) }
+    // "In S-POS abgebucht" (#111): asked after "Karte bezahlt"; more than the
+    // bill is the card tip, so none hides a missing amount.
+    var asking by remember(sale.id) { mutableStateOf(false) }
+    // A card payment found again after the app stopped: S-POS is looked at first.
+    val interrupted = state.cardInterrupted
     TillPage(
         state,
         model,
         bottom = {
-            TillButton(stringResource(R.string.till_card_declined), model::cardDeclined, Modifier.weight(1f), !state.busy, TillTone.NO, height = 88.dp, size = 20.sp)
+            TillButton(
+                stringResource(R.string.till_card_declined),
+                model::cardDeclined,
+                Modifier.weight(1f),
+                !state.busy && !interrupted,
+                TillTone.NO,
+                height = 88.dp,
+                size = 20.sp,
+            )
             // The phone is the highlighted one above: a phone's narrow button has no room for its name too.
             TillButton(
                 stringResource(R.string.till_card_paid),
-                { model.cardPaidOn(picked, tip) },
+                { asking = true },
                 Modifier.weight(1f),
-                !state.busy && (offered.isEmpty() || picked != null),
+                !state.busy && !interrupted && (offered.isEmpty() || picked != null),
                 height = 88.dp,
                 size = 20.sp,
             )
@@ -423,29 +431,27 @@ internal fun TillCardPane(state: TillState, sale: CounterSale, model: TillAction
     ) {
         TillColumn(Modifier.fillMaxSize()) {
             TillAmount(stringResource(R.string.till_card_title), sale.total, size = 72.sp)
-            TillNote(stringResource(R.string.till_card_text))
-            // "Trinkgeld": the customer gave more on the card.
-            val given = tip
-            if (given != null) {
-                TillNote(stringResource(R.string.till_tip_given, CashUpText.euro(given), CashUpText.euro(sale.total + given)))
+            if (interrupted) {
+                TillNote(stringResource(R.string.till_card_interrupted))
+                TillButton(
+                    stringResource(R.string.till_card_checked),
+                    model::cardChecked,
+                    Modifier.fillMaxWidth(),
+                    !state.busy,
+                    height = 64.dp,
+                    size = 18.sp,
+                )
+            } else {
+                TillNote(stringResource(R.string.till_card_text))
             }
-            TillButton(
-                stringResource(if (given == null) R.string.tip_add else R.string.tip_change),
-                { tipping = true },
-                Modifier.fillMaxWidth(),
-                !state.busy,
-                TillTone.QUIET,
-                height = 56.dp,
-                size = 16.sp,
-            )
-            if (tipping) {
-                TipDialog(
+            if (asking) {
+                CardChargedDialog(
                     sale.total,
-                    onTip = {
-                        tip = it.takeIf { amount -> amount > 0.0 }
-                        tipping = false
+                    onBook = { tip ->
+                        asking = false
+                        model.cardPaidOn(picked, tip)
                     },
-                    onDismiss = { tipping = false },
+                    onDismiss = { asking = false },
                 )
             }
             if (offered.isNotEmpty()) {

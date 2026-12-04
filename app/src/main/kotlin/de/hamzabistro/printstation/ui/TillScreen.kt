@@ -146,6 +146,9 @@ interface TillActions {
 
     fun cardDeclined()
 
+    /** "In S-POS nachgesehen": an interrupted card payment may be booked or declined now (#111). */
+    fun cardChecked() {}
+
     fun back()
 
     fun abort()
@@ -359,6 +362,8 @@ class TillViewModel(application: Application) : AndroidViewModel(application), T
     }
 
     override fun cardDeclined() = step { till.cardDeclined() }
+
+    override fun cardChecked() = till.cardChecked()
 
     override fun back() = step { till.back() }
 

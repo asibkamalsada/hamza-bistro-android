@@ -1271,7 +1271,7 @@
     <string name="storno_refund">Paid back:</string>
     <string name="storno_confirm">Reverse and give back %1$s</string>
     <string name="storno_hint_cash">Give the money back in cash from the till.</string>
-    <string name="storno_hint_card">Refund the amount on the card terminal.</string>
+    <string name="storno_hint_card">Card only, never cash: on the same S-POS phone, in Transaktionen cancel the payment (\"Stornieren\", same card) before the Kassenschnitt, after it as a Gutschrift. The tip stays.</string>
     <string name="storno_hint_online">Refund the amount in the Stripe dashboard.</string>
     <string name="storno_done">Reversed · reversal #%1$d</string>
     <string name="storno_unsigned">Booked without a signature: the TSE never had this sale. Take it back in the other register too.</string>
@@ -1458,4 +1458,16 @@
     <string name="card_hint_over">%1$s: %2$s more. A payment on S-POS with no sale in the till, or a typo?</string>
     <string name="card_hint_short">%1$s: %2$s less. A typo, or a refund on S-POS the till does not know?</string>
     <string name="card_hint_orders">%1$s Orders: %2$s</string>
+    <string name="card_charged_title">Charged in S-POS</string>
+    <string name="card_charged_bill">Bill: %1$s</string>
+    <string name="card_charged_only_success">Only when S-POS shows \"Zahlung erfolgreich\".</string>
+    <string name="card_charged_field">Charged in S-POS</string>
+    <string name="card_charged_book">Book</string>
+    <string name="card_charged_none">Type the amount S-POS shows.</string>
+    <string name="card_charged_exact">Exactly the bill.</string>
+    <string name="card_charged_tip">Of it, tip: %1$s</string>
+    <string name="card_charged_short">%1$s missing: take a second payment in S-POS for the rest, then type the sum of both.</string>
+    <string name="card_charged_too_much">More than the bill plus %1$s tip: cancel it in S-POS and charge again.</string>
+    <string name="till_card_interrupted">Card payment interrupted: first check S-POS under Transaktionen. \"Karte bezahlt\" only if it is there, \"Abgelehnt\" only if it is not.</string>
+    <string name="till_card_checked">Checked in S-POS</string>
 </resources>
