@@ -40,6 +40,7 @@ import de.hamzabistro.printstation.core.Bestsellers
 import de.hamzabistro.printstation.core.CashBookError
 import de.hamzabistro.printstation.core.CashBookException
 import de.hamzabistro.printstation.core.CashBookKind
+import de.hamzabistro.printstation.core.CashBookPlace
 import de.hamzabistro.printstation.core.CounterError
 import de.hamzabistro.printstation.core.CounterSale
 import de.hamzabistro.printstation.core.CounterSales
@@ -47,7 +48,6 @@ import de.hamzabistro.printstation.core.Kassenbuch
 import de.hamzabistro.printstation.core.NeedsServerUpdateException
 import de.hamzabistro.printstation.core.OrderMenu
 import de.hamzabistro.printstation.core.PrinterException
-import de.hamzabistro.printstation.core.ShopHours
 import de.hamzabistro.printstation.core.Till
 import de.hamzabistro.printstation.core.TillProblem
 import de.hamzabistro.printstation.core.TillShut
@@ -77,9 +77,7 @@ data class TillView(
     val printing: Boolean = false,
     val printed: Boolean = false,
     val printError: String? = null,
-    /** The shop's hours, for the reminder to close at closing time (#112); null until read. */
-    val hours: ShopHours? = null,
-    /** "Kasse öffnen" is on its way (#112). */
+    /** "Kasse öffnen" or the morning count is on its way (#112). */
     val opening: Boolean = false,
     /** Why opening the till failed, in words. */
     val openError: String? = null,
@@ -148,6 +146,12 @@ interface TillActions {
 
     /** "Kasse öffnen" (#112): books the suggested float as today's Anfangsbestand. */
     fun openTill() {}
+
+    /**
+     * The morning after a day nobody closed (#112): the drawer [counted], as
+     * today's Anfangsbestand, and [toSafe] of it to the safe as Geldtransit.
+     */
+    fun countAndOpen(counted: Double, toSafe: Double) {}
 }
 
 /**
@@ -191,56 +195,63 @@ class TillViewModel(application: Application) : AndroidViewModel(application), T
         step { till.refresh() }
         viewModelScope.launch { graph.refreshCardTerminals() }
         loadMenu()
-        loadHours()
     }
 
     /**
-     * The shop's hours for the closing reminder: what the queue last read, at
-     * once, then read again — a device standing on the Kasse may never show
-     * the queue. A failure keeps what there was.
+     * The ids of the Anfangsbestand and of the Geldtransit with it: kept
+     * until both are booked, so a tap again after a lost answer books the
+     * same entries, never a second float or a second trip to the safe.
      */
-    private fun loadHours() {
-        graph.shopView.value.hours?.let { hours -> _view.update { it.copy(hours = hours) } }
-        viewModelScope.launch {
-            val hours =
-                try {
-                    graph.shop.hours()
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    graph.logger.warn("Reading the shop's hours for the Kasse failed: ${e.javaClass.simpleName}")
-                    null
-                } ?: return@launch
-            _view.update { it.copy(hours = hours) }
-        }
-    }
-
-    /** The Anfangsbestand's id: kept until it is booked, so a tap again after a lost answer is the same entry. */
     private var openId: String? = null
+    private var safeId: String? = null
 
     override fun openTill() {
-        if (_view.value.opening) return
         val day = state.value.status?.till ?: return
-        if (!day.canOpen) return
-        val float = Kassenbuch.openingFloat(day)
-        val id = openId ?: UUID.randomUUID().toString().also { openId = it }
+        if (!day.canOpen || day.mustCount) return
+        book(Kassenbuch.openingFloat(day), 0.0)
+    }
+
+    override fun countAndOpen(counted: Double, toSafe: Double) {
+        val day = state.value.status?.till ?: return
+        if (!day.canOpen || !Kassenbuch.morningCountAllowed(counted, toSafe)) return
+        book(counted, toSafe)
+    }
+
+    /**
+     * Today's Anfangsbestand [opening], what is in the drawer; then [toSafe]
+     * of it to the safe. A float booked meanwhile on another device opens the
+     * till all the same, and nothing goes to the safe on its count's behalf.
+     */
+    private fun book(opening: Double, toSafe: Double) {
+        if (_view.value.opening) return
+        val open = openId ?: UUID.randomUUID().toString().also { openId = it }
+        val safe = safeId ?: UUID.randomUUID().toString().also { safeId = it }
         _view.update { it.copy(opening = true, openError = null) }
         viewModelScope.launch {
             val error =
                 try {
-                    graph.kassenbuch.add(id, CashBookKind.OPENING, float, null, null)
+                    val ours =
+                        try {
+                            graph.kassenbuch.add(open, CashBookKind.OPENING, opening, null, null)
+                            true
+                        } catch (e: CashBookException) {
+                            if (e.reason != CashBookError.OPENING_TWICE) throw e
+                            false
+                        }
+                    if (ours && toSafe > 0) graph.kassenbuch.add(safe, CashBookKind.TRANSIT_OUT, toSafe, null, CashBookPlace.SAFE)
                     null
                 } catch (e: CancellationException) {
                     throw e
-                } catch (e: CashBookException) {
-                    // Booked meanwhile, on another device or by the lost answer: open all the same.
-                    if (e.reason == CashBookError.OPENING_TWICE) null else failureText(app, e)
                 } catch (e: Exception) {
                     failureText(app, e)
                 }
-            if (error == null) openId = null
+            if (error == null) {
+                openId = null
+                safeId = null
+            }
             _view.update { it.copy(opening = false, openError = error) }
-            step { till.refresh() }
+            // Not after a failure: the form stays, and a tap again books the rest under the same ids.
+            if (error == null) step { till.refresh() }
         }
     }
 

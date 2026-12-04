@@ -144,7 +144,9 @@ class KassenbuchViewModel(application: Application) : AndroidViewModel(applicati
             it.copy(
                 kind = kind,
                 id = UUID.randomUUID().toString(),
-                amount = if (kind == CashBookKind.OPENING) euroInput(Kassenbuch.floatSuggestion(it.drawer)) else "",
+                // After a day nobody closed, the drawer holds its takings: counted, not a float confirmed (#112).
+                amount =
+                    if (kind == CashBookKind.OPENING && it.drawer?.unclosed == null) euroInput(Kassenbuch.floatSuggestion(it.drawer)) else "",
                 note = "",
                 place = CashBookPlace.SAFE,
                 booked = false,
