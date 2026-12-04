@@ -112,7 +112,11 @@ data class CounterLine(
     val price: Double = 0.0,
     val deposit: Double = 0.0,
     val qty: Int = 1,
-    /** "free" or "pfand_back" for a line that is no dish (20261128210000); null for a dish. */
+    /**
+     * "free" or "pfand_back" for a line that is no dish (20261128210000),
+     * "rabatt" or "personal" for what was taken off the goods
+     * (20261205100000); null for a dish.
+     */
     val kind: String? = null,
 )
 
@@ -205,6 +209,14 @@ data class CounterSale(
     /** Nothing to take: Pfand paid out, in cash only (HB521). */
     val payOut: Boolean
         get() = CounterSales.cents(total) <= 0
+
+    /** Exactly 0,00: a Personalessen (20261205100000). Closed in cash, no money moves. */
+    val nothingToPay: Boolean
+        get() = CounterSales.cents(total) == 0L
+
+    /** A Personalessen: its last line takes all the goods off. */
+    val staffMeal: Boolean
+        get() = lines.any { it.kind == TillExtras.KIND_STAFF_MEAL }
 }
 
 /** Why the till refused, by its error code. */
@@ -265,6 +277,15 @@ enum class CounterError(val code: String) {
 
     /** HB521: a sale of 0,00 € or less is paid out in cash, never by card. */
     PAY_OUT("HB521"),
+
+    /**
+     * HB560: a Rabatt the till does not take: a reason, a whole 1 to 100 %
+     * or 0,01 € up to the goods; goods to take it off; one per sale.
+     */
+    DISCOUNT("HB560"),
+
+    /** HB561: a Personalessen needs a reason and something to eat or drink; one per sale. */
+    STAFF_MEAL("HB561"),
 
     /** HB546: the till is not opened today: the float first, in the Kassenbuch. */
     NOT_OPEN("HB546"),
