@@ -95,7 +95,11 @@ sealed interface TillExtra {
         }
     }
 
-    /** "Personalessen": the goods for nothing, for [text]. */
+    /**
+     * "Personalessen": the goods for nothing, for [text]. NOT USED: the Kasse
+     * does not offer it ([TillExtras.STAFF_MEAL_OFFERED]); kept, with its
+     * tests, for the day it is.
+     */
     data class StaffMeal(override val text: String) : Cut {
         override fun cutCents(goodsCents: Long): Long = maxOf(goodsCents, 0)
 
@@ -137,6 +141,15 @@ object TillExtras {
 
     /** Bottles back, or null for what the till would refuse (HB520). */
     fun pfandBack(cents: Long): TillExtra.PfandBack? = if (cents in PFAND_CENTS) TillExtra.PfandBack(cents) else null
+
+    /**
+     * Whether the Kasse offers "Personalessen". It does not (the owner,
+     * 04.12.2026): staff do not eat here, and the owner's own meals go by the
+     * Pauschbeträge for unentgeltliche Wertabgaben, never through the till.
+     * [TillExtra.StaffMeal], its dialog and the database's rules (HB561) are
+     * kept, unused, for the day that changes; switching this on is all it takes.
+     */
+    val STAFF_MEAL_OFFERED: Boolean = false
 
     /** The kinds of the two lines, as sent and as the sale keeps them. */
     const val KIND_DISCOUNT = "rabatt"

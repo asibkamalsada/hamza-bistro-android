@@ -211,7 +211,8 @@ internal fun TillPayPane(state: TillState, sale: CounterSale, model: TillActions
 @Composable
 private fun TillHow(state: TillState, sale: CounterSale, model: TillActions) {
     if (sale.nothingToPay) {
-        // A Personalessen (20261205100000): closed in cash, no money moves.
+        // 0,00 €: a 100 % Rabatt, or a Personalessen (20261205100000; not
+        // offered, TillExtras.STAFF_MEAL_OFFERED). Closed in cash, no money moves.
         TillAmount(stringResource(R.string.till_nothing_to_pay), 0.0)
         TillButton(
             stringResource(if (sale.staffMeal) R.string.till_staff_meal_book else R.string.till_nothing_to_pay_book),

@@ -113,6 +113,13 @@ class TillDiscountsTest {
     }
 
     @Test
+    fun `the Kasse does not offer a Personalessen`() {
+        // The owner, 04.12.2026: staff do not eat here, the owner's meals go by the Pauschbeträge.
+        assertFalse(TillExtras.STAFF_MEAL_OFFERED)
+    }
+
+    // Personalessen is kept, unused, for the day it is offered: its rules still hold.
+    @Test
     fun `a Personalessen takes all the goods off, so only the Pfand is paid`() {
         assertEquals(1234, TillExtra.StaffMeal("x").cutCents(1234))
         assertEquals(0, TillExtra.StaffMeal("x").cutCents(0))

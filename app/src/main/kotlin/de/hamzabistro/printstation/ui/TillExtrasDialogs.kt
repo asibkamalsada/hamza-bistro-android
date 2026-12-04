@@ -39,9 +39,10 @@ import de.hamzabistro.printstation.core.TillExtras
 // Lines at the Kasse that are not on the board (hamza-bistro-web
 // 20261128210000_counter_free_lines): "Freier Betrag" and "Pfand zurück",
 // beside where it is eaten, over the basket. And what comes off the goods
-// (20261205100000_counter_discounts): "Rabatt" and "Personalessen".
+// (20261205100000_counter_discounts): "Rabatt", and "Personalessen", which is
+// built but not offered (TillExtras.STAFF_MEAL_OFFERED).
 
-/** One button where the bin was: a free amount, Pfand back, a Rabatt, a Personalessen, and everything out again (asked first). */
+/** One button where the bin was: a free amount, Pfand back, a Rabatt, and everything out again (asked first). */
 @Composable
 internal fun TillBasketMenu(enabled: Boolean, canClear: Boolean, onAdd: (BasketLine) -> Unit, onClear: () -> Unit) {
     var open by remember { mutableStateOf(false) }
@@ -77,13 +78,19 @@ internal fun TillBasketMenu(enabled: Boolean, canClear: Boolean, onAdd: (BasketL
                     discount = true
                 },
             )
-            DropdownMenuItem(
-                text = { Text(stringResource(R.string.till_staff_meal), fontSize = 18.sp) },
-                onClick = {
-                    open = false
-                    staffMeal = true
-                },
-            )
+            // Not offered (the owner, 04.12.2026): staff do not eat here, and the
+            // owner's own meals go by the Pauschbeträge, never through the till.
+            // The dialog and the database's rules stay, unused, for the day that
+            // changes: TillExtras.STAFF_MEAL_OFFERED.
+            if (TillExtras.STAFF_MEAL_OFFERED) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.till_staff_meal), fontSize = 18.sp) },
+                    onClick = {
+                        open = false
+                        staffMeal = true
+                    },
+                )
+            }
             DropdownMenuItem(
                 text = { Text(stringResource(R.string.till_clear), fontSize = 18.sp) },
                 enabled = canClear,
@@ -206,7 +213,10 @@ internal fun DiscountDialog(onAdd: (BasketLine) -> Unit, onDismiss: () -> Unit) 
     )
 }
 
-/** "Personalessen": a reason; the goods for 0,00 €, the Pfand paid as ever. */
+/**
+ * "Personalessen": a reason; the goods for 0,00 €, the Pfand paid as ever.
+ * NOT USED: not in the menu while [TillExtras.STAFF_MEAL_OFFERED] is false.
+ */
 @Composable
 internal fun StaffMealDialog(onAdd: (BasketLine) -> Unit, onDismiss: () -> Unit) {
     var reason by rememberSaveable { mutableStateOf("") }

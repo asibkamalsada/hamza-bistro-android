@@ -1175,7 +1175,7 @@
     <string name="till_dishes">← Gerichte</string>
     <string name="till_to_basket">Zur Kasse ➜</string>
     <string name="till_takeaway">Mitnehmen</string>
-    <string name="till_extra">Freier Betrag, Pfand zurück, Rabatt, Personalessen, löschen</string>
+    <string name="till_extra">Freier Betrag, Pfand zurück, Rabatt, löschen</string>
     <string name="till_free">Freier Betrag</string>
     <string name="till_free_text">Wofür</string>
     <string name="till_free_amount">Betrag in €</string>
