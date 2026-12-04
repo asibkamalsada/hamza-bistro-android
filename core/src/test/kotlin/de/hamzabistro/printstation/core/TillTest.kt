@@ -572,4 +572,38 @@ class TillTest {
         till.awaitReceipt()
         assertEquals(0, fake.calls.count { it.startsWith("get") })
     }
+
+    // ---------------------------------------------------------------------
+    // An interrupted card payment (#111, F5)
+    // ---------------------------------------------------------------------
+
+    @Test
+    fun `a card step found again after a restart says to look in S-POS first, one reached by hand does not`() = runTest {
+        rungUp()
+        till.chooseCard()
+        assertEquals(TillStep.CARD, now.step)
+        assertFalse(now.cardInterrupted, "reached by tapping Karte")
+
+        val restarted = Till(fake, newId = { "other" })
+        restarted.refresh()
+        restarted.resume(restarted.state.value.open.single())
+        assertEquals(TillStep.CARD, restarted.state.value.step)
+        assertTrue(restarted.state.value.cardInterrupted, "S-POS may have taken it, or not")
+
+        // Back to the choice and Karte again: now it is this device's own card step.
+        restarted.back()
+        assertFalse(restarted.state.value.cardInterrupted)
+        restarted.chooseCard()
+        assertFalse(restarted.state.value.cardInterrupted)
+    }
+
+    @Test
+    fun `an open sale with no card pending is resumed on the choice, not as interrupted`() = runTest {
+        rungUp()
+        val restarted = Till(fake, newId = { "other" })
+        restarted.refresh()
+        restarted.resume(restarted.state.value.open.single())
+        assertEquals(TillStep.PAY, restarted.state.value.step)
+        assertFalse(restarted.state.value.cardInterrupted)
+    }
 }

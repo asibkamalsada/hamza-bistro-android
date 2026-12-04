@@ -72,6 +72,12 @@ data class TillState(
     val busy: Boolean = false,
     /** The card was declined just now. */
     val declined: Boolean = false,
+    /**
+     * The card step was found again rather than reached (a restart, another
+     * device, a lost answer): S-POS may have taken the money or not, so it is
+     * looked up there before either button (#111, F5).
+     */
+    val cardInterrupted: Boolean = false,
     /** The receipt's signature has been waited for long enough. */
     val stoppedWaiting: Boolean = false,
     val problem: TillProblem? = null,
@@ -338,7 +344,10 @@ class Till(
     private fun show(sale: CounterSale) {
         when (sale.state) {
             // A card payment was being taken when it was left: the amount again, and whether it went through.
-            SaleState.OPEN -> take(sale, if (sale.cardPending) TillStep.CARD else TillStep.PAY)
+            SaleState.OPEN -> {
+                take(sale, if (sale.cardPending) TillStep.CARD else TillStep.PAY)
+                if (sale.cardPending) _state.update { it.copy(cardInterrupted = true) }
+            }
             SaleState.PAID ->
                 _state.update { it.copy(sale = sale, step = TillStep.DONE, declined = false, stoppedWaiting = false, problem = null, open = it.open.without(sale)) }
             SaleState.ABORTED,
@@ -351,7 +360,7 @@ class Till(
 
     private fun take(sale: CounterSale, step: TillStep) =
         _state.update {
-            it.copy(sale = sale, step = step, given = "", declined = false, problem = null, open = it.open.without(sale))
+            it.copy(sale = sale, step = step, given = "", declined = false, cardInterrupted = false, problem = null, open = it.open.without(sale))
         }
 
     private fun List<CounterSale>.without(sale: CounterSale) = filterNot { it.id == sale.id }
