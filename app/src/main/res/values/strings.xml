@@ -1397,7 +1397,7 @@
     <string name="report_months_new_share">New customers %</string>
     <string name="report_growth_needs_update">Progress and customers come with the server update (20261128180000_growth_report).</string>
     <string name="card_reconcile_title">Card check (S-POS)</string>
-    <string name="card_reconcile_intro">On each S-POS phone open Transaktionen and type in today's total, tips included.</string>
+    <string name="card_reconcile_intro">On each S-POS phone open Transaktionen and type in the day\'s total, tips included.</string>
     <string name="card_reconcile_no_phones">No S-POS phone took money today.</string>
     <string name="card_reconcile_booked">Till: %1$s</string>
     <string name="card_reconcile_reported">S-POS: %1$s · difference %2$s</string>
