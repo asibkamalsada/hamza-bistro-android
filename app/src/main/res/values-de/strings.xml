@@ -1270,6 +1270,20 @@
     <string name="part_storno_reason_typed">Falsch getippt</string>
     <string name="part_storno_reason_goodwill">Kulanz nach Reklamation</string>
     <string name="part_storno_done">Teilstorno #%1$d: %2$s zurück</string>
+    <!-- Verlauf: der Beleg eines früheren Verkaufs noch einmal (#110). Ein Nachdruck sagt KOPIE auf dem Papier. -->
+    <string name="reprint_print">Beleg drucken</string>
+    <string name="reprint_show">QR zeigen</string>
+    <string name="reprint_print_for">Kopie des Belegs drucken für %1$s</string>
+    <string name="reprint_show_for">QR-Code des Belegs zeigen für %1$s</string>
+    <string name="reprint_order">Bestellung #%1$d</string>
+    <string name="reprint_storno">Storno #%1$d</string>
+    <string name="reprint_part_storno">Teilstorno #%1$d</string>
+    <string name="reprint_storno_of">Storno zu Bestellung #%1$d</string>
+    <string name="reprint_part_storno_of">Teilstorno zu Bestellung #%1$d</string>
+    <string name="reprint_title">Beleg: %1$s</string>
+    <string name="reprint_printed">Kopie gedruckt</string>
+    <string name="reprint_none">Dafür gibt es keinen signierten Beleg.</string>
+    <string name="reprint_close">Schließen</string>
     <string name="part_storno_nothing_left">Nichts mehr zurückzugeben.</string>
     <string name="part_storno_error_after">Von dieser Bestellung wurde schon ein Teil zurückgegeben – den Rest per Teilstorno zurückgeben.</string>
     <string name="part_storno_error_line">So viel ist von dieser Position nicht mehr da.</string>

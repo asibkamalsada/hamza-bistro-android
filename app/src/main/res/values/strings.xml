@@ -1271,6 +1271,20 @@
     <string name="part_storno_reason_typed">Typed wrong</string>
     <string name="part_storno_reason_goodwill">Goodwill after a complaint</string>
     <string name="part_storno_done">Partial reversal #%1$d: %2$s back</string>
+    <!-- Verlauf: a past sale's receipt again (#110). A reprint says KOPIE on paper. -->
+    <string name="reprint_print">Print receipt</string>
+    <string name="reprint_show">Show QR</string>
+    <string name="reprint_print_for">Print a copy of the receipt for %1$s</string>
+    <string name="reprint_show_for">Show the receipt QR code for %1$s</string>
+    <string name="reprint_order">order #%1$d</string>
+    <string name="reprint_storno">reversal #%1$d</string>
+    <string name="reprint_part_storno">partial reversal #%1$d</string>
+    <string name="reprint_storno_of">the reversal of order #%1$d</string>
+    <string name="reprint_part_storno_of">a partial reversal of order #%1$d</string>
+    <string name="reprint_title">Receipt: %1$s</string>
+    <string name="reprint_printed">Copy printed</string>
+    <string name="reprint_none">There is no signed receipt for this.</string>
+    <string name="reprint_close">Close</string>
     <string name="part_storno_nothing_left">Nothing left to give back.</string>
     <string name="part_storno_error_after">Part of this order was taken back already – take back the rest as a partial reversal.</string>
     <string name="part_storno_error_line">That much of this line is not left.</string>

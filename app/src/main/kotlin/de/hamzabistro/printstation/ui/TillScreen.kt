@@ -40,9 +40,7 @@ import de.hamzabistro.printstation.core.Bestsellers
 import de.hamzabistro.printstation.core.CounterError
 import de.hamzabistro.printstation.core.CounterSale
 import de.hamzabistro.printstation.core.CounterSales
-import de.hamzabistro.printstation.core.NeedsServerUpdateException
 import de.hamzabistro.printstation.core.OrderMenu
-import de.hamzabistro.printstation.core.PrinterException
 import de.hamzabistro.printstation.core.Till
 import de.hamzabistro.printstation.core.TillProblem
 import de.hamzabistro.printstation.core.TillShut
@@ -286,19 +284,7 @@ class TillViewModel(application: Application) : AndroidViewModel(application), T
         if (_view.value.printing) return
         _view.update { it.copy(printing = true, printed = false, printError = null) }
         viewModelScope.launch {
-            val failure =
-                try {
-                    graph.printReceipt(order)
-                    null
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: NeedsServerUpdateException) {
-                    app.getString(R.string.till_print_old)
-                } catch (e: PrinterException) {
-                    app.getString(R.string.till_print_failed, e.message.orEmpty())
-                } catch (e: Exception) {
-                    failureText(app, e)
-                }
+            val failure = printOutcome(app) { graph.printReceipt(order) }
             _view.update { it.copy(printing = false, printed = failure == null, printError = failure) }
         }
     }
