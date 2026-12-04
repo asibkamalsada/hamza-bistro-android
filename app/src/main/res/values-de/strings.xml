@@ -157,6 +157,7 @@
     <string name="pickup_badge">Selbstabholer</string>
     <string name="ordered_at">Bestellt %1$s</string>
     <string name="kitchen_note">Anmerkung für die Küche</string>
+    <string name="customer_note">Anmerkung des Kunden</string>
     <string name="collect">Kassieren %1$s</string>
     <string name="fee_label">Lieferung %1$s</string>
     <string name="deposit_label">Pfand %1$s</string>

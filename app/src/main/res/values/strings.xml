@@ -157,6 +157,7 @@
     <string name="pickup_badge">Collected by the customer</string>
     <string name="ordered_at">Ordered %1$s</string>
     <string name="kitchen_note">Note for the kitchen</string>
+    <string name="customer_note">Note from the customer</string>
     <string name="collect">Collect %1$s</string>
     <string name="fee_label">delivery %1$s</string>
     <string name="deposit_label">deposit %1$s</string>
