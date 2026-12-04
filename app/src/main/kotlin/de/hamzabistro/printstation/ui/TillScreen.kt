@@ -37,17 +37,24 @@ import de.hamzabistro.printstation.core.CardChoice
 import de.hamzabistro.printstation.core.CardTerminal
 import de.hamzabistro.printstation.core.CardTerminals
 import de.hamzabistro.printstation.core.Bestsellers
+import de.hamzabistro.printstation.core.CashBookError
+import de.hamzabistro.printstation.core.CashBookException
+import de.hamzabistro.printstation.core.CashBookKind
+import de.hamzabistro.printstation.core.CashBookPlace
 import de.hamzabistro.printstation.core.CounterError
 import de.hamzabistro.printstation.core.CounterSale
 import de.hamzabistro.printstation.core.CounterSales
-import de.hamzabistro.printstation.core.NeedsServerUpdateException
+import de.hamzabistro.printstation.core.Kassenbuch
+import de.hamzabistro.printstation.core.MorningOpen
 import de.hamzabistro.printstation.core.OrderMenu
-import de.hamzabistro.printstation.core.PrinterException
 import de.hamzabistro.printstation.core.Till
 import de.hamzabistro.printstation.core.TillProblem
+import de.hamzabistro.printstation.core.TillDay
 import de.hamzabistro.printstation.core.TillShut
 import de.hamzabistro.printstation.core.TillState
 import de.hamzabistro.printstation.core.TillStep
+import java.time.LocalDate
+import java.util.UUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
@@ -71,7 +78,23 @@ data class TillView(
     val printing: Boolean = false,
     val printed: Boolean = false,
     val printError: String? = null,
-)
+    /** "Kasse öffnen" or the morning count is on its way (#112). */
+    val opening: Boolean = false,
+    /** Why opening the till failed, in words. */
+    val openError: String? = null,
+    /**
+     * After a day nobody closed: that day (YYYY-MM-DD) and what it ended with
+     * by the till's reckoning, which the one tap carries over (#112); the
+     * amount null when it could not be read.
+     */
+    val carryOver: Pair<String, Double?>? = null,
+) {
+    /** What "Kasse öffnen" books in one tap now, or null while it is not known. */
+    fun morningOpen(till: TillDay?): MorningOpen? {
+        val read = carryOver?.takeIf { it.first == till?.unclosed }
+        return Kassenbuch.morningOpen(till, read?.second, carriedRead = read != null)
+    }
+}
 
 /** What the Kasse's screen can be asked to do: [TillViewModel] does it, a drawing in a test only notes it. */
 interface TillActions {
@@ -133,6 +156,12 @@ interface TillActions {
     fun dismissProblem()
 
     fun printReceipt()
+
+    /** "Kasse öffnen" (#112): books the suggested float as today's Anfangsbestand. */
+    fun openTill() {}
+
+    /** Reads what [day], a day nobody closed, ended with: [TillView.carryOver]. */
+    fun loadCarryOver(day: String) {}
 }
 
 /**
@@ -176,6 +205,77 @@ class TillViewModel(application: Application) : AndroidViewModel(application), T
         step { till.refresh() }
         viewModelScope.launch { graph.refreshCardTerminals() }
         loadMenu()
+    }
+
+    /**
+     * The ids of the Anfangsbestand and of the Geldtransit with it: kept
+     * until both are booked, so a tap again after a lost answer books the
+     * same entries, never a second float or a second trip to the safe.
+     */
+    private var openId: String? = null
+    private var safeId: String? = null
+
+    override fun openTill() {
+        val day = state.value.status?.till ?: return
+        if (!day.canOpen) return
+        val open = _view.value.morningOpen(day) ?: return
+        book(open.opening, open.toSafe)
+    }
+
+    override fun loadCarryOver(day: String) {
+        if (_view.value.carryOver?.let { it.first == day && it.second != null } == true) return
+        val date = runCatching { LocalDate.parse(day) }.getOrNull() ?: return
+        viewModelScope.launch {
+            val expected =
+                try {
+                    graph.kassenbuch.drawer(date)?.expected
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    // The usual float alone, so the counter is not stopped; the next visit asks again.
+                    graph.logger.warn("Reading the drawer of $day failed: ${e.javaClass.simpleName}")
+                    null
+                }
+            _view.update { it.copy(carryOver = day to expected) }
+        }
+    }
+
+    /**
+     * Today's Anfangsbestand [opening]; then [toSafe] of it as Geldtransit to
+     * the safe. A float booked meanwhile on another device opens the till all
+     * the same, and nothing goes to the safe on its behalf.
+     */
+    private fun book(opening: Double, toSafe: Double) {
+        if (_view.value.opening) return
+        val open = openId ?: UUID.randomUUID().toString().also { openId = it }
+        val safe = safeId ?: UUID.randomUUID().toString().also { safeId = it }
+        _view.update { it.copy(opening = true, openError = null) }
+        viewModelScope.launch {
+            val error =
+                try {
+                    val ours =
+                        try {
+                            graph.kassenbuch.add(open, CashBookKind.OPENING, opening, null, null)
+                            true
+                        } catch (e: CashBookException) {
+                            if (e.reason != CashBookError.OPENING_TWICE) throw e
+                            false
+                        }
+                    if (ours && toSafe > 0) graph.kassenbuch.add(safe, CashBookKind.TRANSIT_OUT, toSafe, null, CashBookPlace.SAFE)
+                    null
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    failureText(app, e)
+                }
+            if (error == null) {
+                openId = null
+                safeId = null
+            }
+            _view.update { it.copy(opening = false, openError = error) }
+            // Not after a failure: the form stays, and a tap again books the rest under the same ids.
+            if (error == null) step { till.refresh() }
+        }
     }
 
     override fun loadMenu() {
@@ -286,19 +386,7 @@ class TillViewModel(application: Application) : AndroidViewModel(application), T
         if (_view.value.printing) return
         _view.update { it.copy(printing = true, printed = false, printError = null) }
         viewModelScope.launch {
-            val failure =
-                try {
-                    graph.printReceipt(order)
-                    null
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: NeedsServerUpdateException) {
-                    app.getString(R.string.till_print_old)
-                } catch (e: PrinterException) {
-                    app.getString(R.string.till_print_failed, e.message.orEmpty())
-                } catch (e: Exception) {
-                    failureText(app, e)
-                }
+            val failure = printOutcome(app) { graph.printReceipt(order) }
             _view.update { it.copy(printing = false, printed = failure == null, printError = failure) }
         }
     }

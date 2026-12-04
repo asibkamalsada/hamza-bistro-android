@@ -1209,7 +1209,7 @@
     <string name="till_nothing_to_pay">Nothing to take</string>
     <string name="till_staff_meal_book">Book the staff meal</string>
     <string name="till_nothing_to_pay_book">Close without money</string>
-    <string name="till_not_open">The till is not open today: count the float in the Kassenbuch first.</string>
+    <string name="till_not_open">The till is not open today: open it first, at the top of the Kasse or in the Kassenbuch.</string>
     <string name="till_closed">The till is closed for today. To sell again, reopen it in the Kassenbuch.</string>
     <string name="till_dine_in">Eat here</string>
     <string name="till_ring_up">Ring up</string>
@@ -1288,6 +1288,20 @@
     <string name="part_storno_reason_typed">Typed wrong</string>
     <string name="part_storno_reason_goodwill">Goodwill after a complaint</string>
     <string name="part_storno_done">Partial reversal #%1$d: %2$s back</string>
+    <!-- Verlauf: a past sale's receipt again (#110). A reprint says KOPIE on paper. -->
+    <string name="reprint_print">Print receipt</string>
+    <string name="reprint_show">Show QR</string>
+    <string name="reprint_print_for">Print a copy of the receipt for %1$s</string>
+    <string name="reprint_show_for">Show the receipt QR code for %1$s</string>
+    <string name="reprint_order">order #%1$d</string>
+    <string name="reprint_storno">reversal #%1$d</string>
+    <string name="reprint_part_storno">partial reversal #%1$d</string>
+    <string name="reprint_storno_of">the reversal of order #%1$d</string>
+    <string name="reprint_part_storno_of">a partial reversal of order #%1$d</string>
+    <string name="reprint_title">Receipt: %1$s</string>
+    <string name="reprint_printed">Copy printed</string>
+    <string name="reprint_none">There is no signed receipt for this.</string>
+    <string name="reprint_close">Close</string>
     <string name="part_storno_nothing_left">Nothing left to give back.</string>
     <string name="part_storno_error_after">Part of this order was taken back already – take back the rest as a partial reversal.</string>
     <string name="part_storno_error_line">That much of this line is not left.</string>
@@ -1298,8 +1312,14 @@
     <string name="till_dismiss">Hide the message</string>
     <string name="till_training_end">End training</string>
     <string name="till_off_strip">TRAINING – the till is off: signing is not switched on</string>
-    <string name="till_not_open_strip">Till not open – Kassenbuch: count the float</string>
+    <string name="till_not_open_strip">Till not open – open it before the first sale</string>
     <string name="till_closed_strip">Till closed for today – Kassenbuch: reopen</string>
+    <!-- #112: open the till from the Kasse. %s is the float, "85,00 €". -->
+    <string name="till_open_till_text">The till is not open today. The float to book: %s. A different amount: in the Kassenbuch.</string>
+    <string name="till_open_till">Open till · %s</string>
+    <!-- #112: the morning after a day nobody closed. %1$s is that day, "03.12.", %2$s what went to the safe, %3$s the float. -->
+    <string name="till_open_carry_text">The till of %1$s was not closed. By the till, %2$s went to the safe in the evening; %3$s stay as the float.</string>
+    <string name="till_open_carry_wait">The till of %s was not closed. Reading what it ended with…</string>
     <string name="till_one_less">One %1$s less</string>
     <string name="till_one_more">One %1$s more</string>
     <string name="till_clear_title">Empty the whole basket?</string>

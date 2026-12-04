@@ -27,6 +27,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.AndroidViewModel
@@ -35,10 +38,13 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import de.hamzabistro.printstation.PrintStationApp
 import de.hamzabistro.printstation.R
+import de.hamzabistro.printstation.core.CounterReceipt
 import de.hamzabistro.printstation.core.OrderRating
+import de.hamzabistro.printstation.core.PastReceipt
 import de.hamzabistro.printstation.core.PartStorno
 import de.hamzabistro.printstation.core.PartStornoMark
 import de.hamzabistro.printstation.core.PartStornos
+import de.hamzabistro.printstation.core.Reprints
 import de.hamzabistro.printstation.core.StaffOrder
 import de.hamzabistro.printstation.core.Storno
 import de.hamzabistro.printstation.core.StornoMark
@@ -68,7 +74,24 @@ data class HistoryState(
     val stornos: Map<String, StornoMark> = emptyMap(),
     /** Their Teilstornos, by order, oldest first; empty when not known. */
     val partStornos: Map<String, List<PartStornoMark>> = emptyMap(),
+    /** The orders with a TSE transaction of their own, whose receipts can be had again; empty when not known. */
+    val signed: Set<String> = emptySet(),
+    /** The receipt being printed, if any: one at a time, the printer is one. */
+    val printing: ReceiptAsk? = null,
+    /** How the last print went, under the receipt it was for. */
+    val printed: ReceiptPrint? = null,
+    /** The receipt shown as a QR code, if any. */
+    val showing: ReceiptShown? = null,
 )
+
+/** One receipt of one past order: which order, and whose receipt (the sale's, its Storno's, a Teilstorno's). */
+data class ReceiptAsk(val orderId: String, val orderNumber: Long, val which: PastReceipt)
+
+/** How printing [ask] went: [error] null when it printed. */
+data class ReceiptPrint(val ask: ReceiptAsk, val error: String?)
+
+/** The "QR zeigen" dialog: the receipt once read, or why there is none. */
+data class ReceiptShown(val ask: ReceiptAsk, val receipt: CounterReceipt? = null, val loading: Boolean = true, val error: String? = null)
 
 /**
  * "Letzte Bestellungen": the recent orders whatever became of them, and what
@@ -104,6 +127,8 @@ class HistoryViewModel(application: Application) : AndroidViewModel(application)
                     }
                 } ?: Triple(null, null, null)
             val parts = read?.let { (orders, _) -> attempt(app, {}) { graph.partStornos.marks(orders.map { it.id }) } }
+            // Without it, no receipt buttons: the list still stands.
+            val signed = read?.let { (orders, _) -> attempt(app, {}) { graph.receipts.signed(orders.map { it.id }) } }
             _state.update { state ->
                 if (read == null) state.copy(loading = false)
                 else
@@ -115,6 +140,7 @@ class HistoryViewModel(application: Application) : AndroidViewModel(application)
                         ratings = ratings.orEmpty(),
                         stornos = stornos.orEmpty(),
                         partStornos = parts.orEmpty(),
+                        signed = signed.orEmpty(),
                     )
             }
         }
@@ -126,6 +152,44 @@ class HistoryViewModel(application: Application) : AndroidViewModel(application)
             val mark = PartStornoMark(part.id, orderId, part.number, part.createdAt, part.refundMethod, part.amount)
             it.copy(partStornos = it.partStornos + (orderId to (it.partStornos[orderId].orEmpty() + mark)))
         }
+
+    /** Whether this device prints: without a printer, "Beleg drucken" stays away. */
+    val canPrint: Boolean
+        get() = graph.settings.printer != null
+
+    /** "Beleg drucken" from the Verlauf: a copy, and it says "KOPIE" on top. */
+    fun print(ask: ReceiptAsk) {
+        if (_state.value.printing != null) return
+        _state.update { it.copy(printing = ask, printed = null) }
+        viewModelScope.launch {
+            val failure =
+                printOutcome(app) {
+                    when (val which = ask.which) {
+                        PastReceipt.Sale -> graph.printReceipt(ask.orderId, copy = true)
+                        PastReceipt.Storno -> graph.printStornoReceipt(ask.orderId, copy = true)
+                        is PastReceipt.PartStorno -> graph.printPartStornoReceipt(ask.orderId, which.id, copy = true)
+                    }
+                }
+            _state.update { it.copy(printing = null, printed = ReceiptPrint(ask, failure)) }
+        }
+    }
+
+    /** "QR zeigen": the receipt's link, read when asked for — the list does not carry it. */
+    fun show(ask: ReceiptAsk) {
+        _state.update { it.copy(showing = ReceiptShown(ask)) }
+        viewModelScope.launch {
+            var error: String? = null
+            val past = attempt(app, { error = it }) { graph.receipts.past(ask.orderNumber) }
+            val receipt = past?.let { ask.which.of(it) }
+            _state.update { state ->
+                // Closed meanwhile, or another one asked for: that one stands.
+                if (state.showing?.ask != ask) state
+                else state.copy(showing = ReceiptShown(ask, receipt, loading = false, error = error))
+            }
+        }
+    }
+
+    fun hideReceipt() = _state.update { it.copy(showing = null) }
 
     /** Booked: the order says so at once, without reading the list again. */
     fun stornoed(orderId: String, storno: Storno) =
@@ -144,6 +208,7 @@ fun HistoryScreen(staff: StaffViewModel, navigation: @Composable () -> Unit) {
     val context = LocalContext.current
     val actions = remember(staff) { Actions(context, staff) }
     LaunchedEffect(Unit) { history.load() }
+    val canPrint = remember { history.canPrint }
 
     Scaffold(
         topBar = {
@@ -196,12 +261,27 @@ fun HistoryScreen(staff: StaffViewModel, navigation: @Composable () -> Unit) {
                         reported = order.id in state.reported,
                         rating = state.ratings[order.id],
                     )
+                    if (Reprints.can(order, state.signed)) {
+                        ReceiptLine(
+                            ReceiptAsk(order.id, order.orderNumber, PastReceipt.Sale),
+                            stringResource(R.string.reprint_order, order.orderNumber),
+                            state,
+                            canPrint,
+                            history,
+                        )
+                    }
                     StornoLine(
                         order,
                         state.stornos[order.id],
                         state.partStornos[order.id].orEmpty(),
                         onStorno = { storno.open(it) },
                         onPartStorno = { partStorno.open(it) },
+                        receipts = { which, what ->
+                            // A Storno's receipt is there only where the sale's was signed.
+                            if (Reprints.can(order, state.signed)) {
+                                ReceiptLine(ReceiptAsk(order.id, order.orderNumber, which), what, state, canPrint, history)
+                            }
+                        },
                     )
                 }
             }
@@ -209,6 +289,49 @@ fun HistoryScreen(staff: StaffViewModel, navigation: @Composable () -> Unit) {
     }
     StornoDialog(storno, onDone = { target, booked -> history.stornoed(target.orderId, booked) })
     PartStornoDialog(partStorno, onDone = { target, booked -> history.partStornoed(target.orderId, booked) })
+    state.showing?.let { shown ->
+        ReceiptDialog(
+            stringResource(R.string.reprint_title, receiptName(shown.ask)),
+            shown.receipt,
+            shown.loading,
+            shown.error,
+            onDismiss = history::hideReceipt,
+        )
+    }
+}
+
+/** Whose receipt [ask] is, as a person says it: "Bestellung #42", "Storno #7". */
+@Composable
+private fun receiptName(ask: ReceiptAsk): String =
+    when (ask.which) {
+        PastReceipt.Sale -> stringResource(R.string.reprint_order, ask.orderNumber)
+        PastReceipt.Storno -> stringResource(R.string.reprint_storno_of, ask.orderNumber)
+        is PastReceipt.PartStorno -> stringResource(R.string.reprint_part_storno_of, ask.orderNumber)
+    }
+
+/**
+ * "Beleg drucken" and "QR zeigen" for one receipt of a past order, and how
+ * its print went — said in words, and read out by a screen reader as it
+ * changes.
+ */
+@Composable
+private fun ReceiptLine(ask: ReceiptAsk, what: String, state: HistoryState, canPrint: Boolean, history: HistoryViewModel) {
+    Column(Modifier.padding(horizontal = 12.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        ReceiptButtons(
+            what = what,
+            canPrint = canPrint,
+            printing = state.printing == ask,
+            busy = state.printing != null,
+            onPrint = { history.print(ask) },
+            onShow = { history.show(ask) },
+        )
+        state.printed?.takeIf { it.ask == ask }?.let { done ->
+            Box(Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite }, contentAlignment = Alignment.Center) {
+                if (done.error == null) ReceiptNote(stringResource(R.string.reprint_printed), good = true)
+                else ReceiptNote(done.error, bad = true)
+            }
+        }
+    }
 }
 
 /**
@@ -223,6 +346,7 @@ private fun StornoLine(
     parts: List<PartStornoMark>,
     onStorno: (StornoTarget) -> Unit,
     onPartStorno: (StornoTarget) -> Unit,
+    receipts: @Composable (which: PastReceipt, what: String) -> Unit = { _, _ -> },
 ) {
     val target = StornoTarget(order.id, order.orderNumber, order.total, order.paymentMethod)
     Column {
@@ -233,6 +357,7 @@ private fun StornoLine(
                 fontWeight = FontWeight.SemiBold,
                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
             )
+            receipts(PastReceipt.Storno, stringResource(R.string.reprint_storno, mark.number))
         }
         for (part in parts) {
             Text(
@@ -240,6 +365,7 @@ private fun StornoLine(
                 color = MaterialTheme.colorScheme.error,
                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 2.dp),
             )
+            receipts(PastReceipt.PartStorno(part.id), stringResource(R.string.reprint_part_storno, part.number))
         }
         Row {
             if (Stornos.can(order, mark, parts)) {
