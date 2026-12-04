@@ -343,6 +343,15 @@ before it is discarded.
   or 0,15/0,08 € Mehrweg), each a line of the basket
   (`20261128210000_counter_free_lines`, core `TillExtras`). A sale of only
   Pfand back comes to less than zero: one button, *Bar ausgezahlt*, no card.
+  In the same menu, **Rabatt** (a reason and a whole 1 to 100 % or an amount
+  off the food and drinks, never the Pfand) and **Personalessen** (a reason;
+  the food and drinks for 0,00 €, a Pfand paid as ever), one of them per
+  sale, always the basket's last line and worked out again on every tap so
+  the sum shown is the till's (`20261205100000_counter_discounts`, core
+  `TillExtras.settle`); any staff account, no roles. The database splits it
+  pro rata over 7 % and 19 % and books it in the closing as `GV_TYP`
+  `Rabatt`, `GV_NAME` "Rabatt" or "Personalessen". A Personalessen of 0,00 €
+  is closed with one button, *Personalessen buchen*, no card.
   Under *Alle* the twelve dishes that sell most stand on top, the rest
   below a line in the card's order; in its category every dish stays where
   it always is. What sells most is worked out on the device once a day from

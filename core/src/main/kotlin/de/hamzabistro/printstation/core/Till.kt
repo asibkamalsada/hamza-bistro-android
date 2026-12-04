@@ -173,11 +173,15 @@ class Till(
 
     fun clear() = edit { it.copy(lines = emptyList(), dineIn = false) }
 
-    /** Any change to the basket is another basket, and another sale. */
+    /**
+     * Any change to the basket is another basket, and another sale. A Rabatt
+     * or Personalessen is set against what the basket now holds, and stays
+     * its last line ([TillExtras.settle]).
+     */
     private fun edit(change: (TillState) -> TillState) {
         val before = _state.value
         if (before.step != TillStep.DISHES || before.busy) return
-        val after = change(before)
+        val after = change(before).let { it.copy(lines = TillExtras.settle(it.lines)) }
         if (after.lines != before.lines || after.dineIn != before.dineIn || after.training != before.training) key = null
         _state.value = after.copy(problem = null)
     }

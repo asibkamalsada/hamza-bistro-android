@@ -38,14 +38,17 @@ import de.hamzabistro.printstation.core.TillExtras
 
 // Lines at the Kasse that are not on the board (hamza-bistro-web
 // 20261128210000_counter_free_lines): "Freier Betrag" and "Pfand zurück",
-// beside where it is eaten, over the basket.
+// beside where it is eaten, over the basket. And what comes off the goods
+// (20261205100000_counter_discounts): "Rabatt" and "Personalessen".
 
-/** One button where the bin was: a free amount, Pfand back, and everything out again (asked first). */
+/** One button where the bin was: a free amount, Pfand back, a Rabatt, a Personalessen, and everything out again (asked first). */
 @Composable
 internal fun TillBasketMenu(enabled: Boolean, canClear: Boolean, onAdd: (BasketLine) -> Unit, onClear: () -> Unit) {
     var open by remember { mutableStateOf(false) }
     var free by rememberSaveable { mutableStateOf(false) }
     var pfand by rememberSaveable { mutableStateOf(false) }
+    var discount by rememberSaveable { mutableStateOf(false) }
+    var staffMeal by rememberSaveable { mutableStateOf(false) }
     var clearing by remember { mutableStateOf(false) }
     val words = stringResource(R.string.till_extra)
     Box {
@@ -65,6 +68,20 @@ internal fun TillBasketMenu(enabled: Boolean, canClear: Boolean, onAdd: (BasketL
                 onClick = {
                     open = false
                     pfand = true
+                },
+            )
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.till_discount), fontSize = 18.sp) },
+                onClick = {
+                    open = false
+                    discount = true
+                },
+            )
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.till_staff_meal), fontSize = 18.sp) },
+                onClick = {
+                    open = false
+                    staffMeal = true
                 },
             )
             DropdownMenuItem(
@@ -103,6 +120,118 @@ internal fun TillBasketMenu(enabled: Boolean, canClear: Boolean, onAdd: (BasketL
             onDismiss = { pfand = false },
         )
     }
+    if (discount) {
+        DiscountDialog(
+            onAdd = {
+                discount = false
+                onAdd(it)
+            },
+            onDismiss = { discount = false },
+        )
+    }
+    if (staffMeal) {
+        StaffMealDialog(
+            onAdd = {
+                staffMeal = false
+                onAdd(it)
+            },
+            onDismiss = { staffMeal = false },
+        )
+    }
+}
+
+/**
+ * "Rabatt": a reason, and a percentage (a few to tap, or typed) or an
+ * amount, off the goods. One per sale: a new one replaces the one before.
+ */
+@Composable
+internal fun DiscountDialog(onAdd: (BasketLine) -> Unit, onDismiss: () -> Unit) {
+    var reason by rememberSaveable { mutableStateOf("") }
+    var byAmount by rememberSaveable { mutableStateOf(false) }
+    var value by rememberSaveable { mutableStateOf("") }
+    val percent = if (byAmount) null else value.trim().removeSuffix("%").trim().toIntOrNull()
+    val cents = if (byAmount) CounterSales.parse(value) else null
+    val extra = TillExtras.discount(reason, percent, cents)
+    val name =
+        when {
+            extra == null -> ""
+            extra.percent != null -> stringResource(R.string.till_discount_line_percent, extra.percent!!, extra.text)
+            else -> stringResource(R.string.till_discount_line, extra.text)
+        }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.till_discount)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(
+                    value = reason,
+                    onValueChange = { reason = it.take(TillExtras.CUT_TEXT_MAX) },
+                    label = { Text(stringResource(R.string.till_discount_reason)) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Choice(
+                    listOf(stringResource(R.string.till_discount_by_percent), stringResource(R.string.till_discount_by_amount)),
+                    selected = if (byAmount) 1 else 0,
+                    Modifier.fillMaxWidth(),
+                ) {
+                    if ((it == 1) != byAmount) value = ""
+                    byAmount = it == 1
+                }
+                if (!byAmount) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        for (p in TillExtras.PERCENTS) {
+                            TextButton(onClick = { value = p.toString() }) { Text("$p %", fontSize = 18.sp) }
+                        }
+                    }
+                }
+                OutlinedTextField(
+                    value = value,
+                    onValueChange = { value = it.take(8) },
+                    label = { Text(stringResource(if (byAmount) R.string.till_free_amount else R.string.till_discount_percent)) },
+                    singleLine = true,
+                    isError = value.isNotBlank() && (if (byAmount) cents == null || cents <= 0 else percent !in TillExtras.PERCENT_RANGE),
+                    keyboardOptions = KeyboardOptions(keyboardType = if (byAmount) KeyboardType.Decimal else KeyboardType.Number),
+                    supportingText = { Text(stringResource(R.string.till_discount_rule)) },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        },
+        confirmButton = {
+            Button(onClick = { extra?.let { onAdd(TillExtras.line(it, name)) } }, enabled = extra != null) {
+                Text(stringResource(R.string.till_extra_add))
+            }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel_back)) } },
+    )
+}
+
+/** "Personalessen": a reason; the goods for 0,00 €, the Pfand paid as ever. */
+@Composable
+internal fun StaffMealDialog(onAdd: (BasketLine) -> Unit, onDismiss: () -> Unit) {
+    var reason by rememberSaveable { mutableStateOf("") }
+    val extra = TillExtras.staffMeal(reason)
+    val name = extra?.let { stringResource(R.string.till_staff_meal_line, it.text) }.orEmpty()
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.till_staff_meal)) },
+        text = {
+            OutlinedTextField(
+                value = reason,
+                onValueChange = { reason = it.take(TillExtras.CUT_TEXT_MAX) },
+                label = { Text(stringResource(R.string.till_staff_meal_reason)) },
+                singleLine = true,
+                supportingText = { Text(stringResource(R.string.till_staff_meal_rule)) },
+                modifier = Modifier.fillMaxWidth(),
+            )
+        },
+        confirmButton = {
+            Button(onClick = { extra?.let { onAdd(TillExtras.line(it, name)) } }, enabled = extra != null) {
+                Text(stringResource(R.string.till_extra_add))
+            }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel_back)) } },
+    )
 }
 
 /** A text, an amount up to 20 €, and the rate: 19 % unless it is food. */
