@@ -232,6 +232,8 @@ fun CashUpScreen(navigation: @Composable () -> Unit) {
                     // One line per S-POS phone, to hold against each Sparkasse payout.
                     val perTerminal = CashUpText.terminals(cashUp)
                     if (perTerminal.isNotEmpty()) item(key = "terminals") { TerminalsCard(perTerminal, words) }
+                    // Held against what each S-POS phone says it took (#111).
+                    if (perTerminal.isNotEmpty()) item(key = "card-reconcile-${cashUp.day}") { CardReconcileCard(day = cashUp.date) }
                     itemsIndexed(cashUp.drivers, key = { index, _ -> "${cashUp.day}-$index" }) { index, driver ->
                         DriverCard(driver, words, terminals, key = "${cashUp.day}-$index")
                     }

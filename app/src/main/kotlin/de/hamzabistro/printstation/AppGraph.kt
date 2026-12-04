@@ -54,6 +54,7 @@ import de.hamzabistro.printstation.core.SupabaseIssuesBackend
 import de.hamzabistro.printstation.core.SupabaseMenuBackend
 import de.hamzabistro.printstation.core.SupabaseKassenausfallBackend
 import de.hamzabistro.printstation.core.SupabaseKassenbuchBackend
+import de.hamzabistro.printstation.core.SupabaseCardReportBackend
 import de.hamzabistro.printstation.core.SupabaseNachschauBackend
 import de.hamzabistro.printstation.core.SupabaseOpsBackend
 import de.hamzabistro.printstation.core.SupabasePhoneOrderBackend
@@ -204,6 +205,9 @@ class AppGraph(context: Context) {
 
     /** The Kassenausfall: the outage note and the paper Notbelege entered afterwards (hamza-bistro-web 20261128140000_kassenausfall). */
     val kassenausfall = SupabaseKassenausfallBackend(config, http, sessions, ::counterDevice)
+
+    /** The S-POS Tagesabgleich: each phone's day total as S-POS shows it (hamza-bistro-web 20261205110000_card_reconcile). */
+    val cardReports = SupabaseCardReportBackend(config, http, sessions, ::counterDevice)
 
     /** The Kasse: one for the process, so a sale being paid outlives its screen. Keeps nothing on the device. */
     val till = Till(counter, newId = { UUID.randomUUID().toString() }, logger)
