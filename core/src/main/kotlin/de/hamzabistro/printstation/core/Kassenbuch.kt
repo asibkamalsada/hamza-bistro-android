@@ -267,25 +267,28 @@ object Kassenbuch {
     fun openingFloat(till: TillDay?): Double = till?.carry ?: USUAL_FLOAT
 
     /**
-     * The float "Kasse öffnen" books in one tap (#112). After an evening
-     * close, what it left. After a day nobody closed, what that day ended
-     * with by the till's reckoning, [unclosedExpected] (cash_up of that day):
-     * its takings are still in the drawer, and carried over the chain of the
-     * cash book has no gap. Null while that is not known yet, or is no amount
-     * a float can be: then only the count opens.
+     * What "Kasse öffnen" books in one tap (#112), or null while it is not
+     * known yet.
+     *
+     * After an evening close: the float it left, nothing to the safe.
+     *
+     * After a day nobody closed: the shop's evening is that all but the
+     * usual float goes from the drawer to the safe, and nobody counts. So the
+     * day is carried over as the till reckons it — [carried], what it ended
+     * with (cash_up of that day), as today's Anfangsbestand, and all of it
+     * above the usual float as Geldtransit to the safe — and the drawer
+     * starts with the usual float, as it does. The cash book has no gap
+     * between the two days, and nothing is booked as counted that nobody
+     * counted; what the safe really got is found when the owner counts it.
+     * [carriedRead] false: [carried] is still being read (null) or could not
+     * be (any value): the usual float alone, so the counter is never stopped.
      */
-    fun oneTapFloat(till: TillDay?, unclosedExpected: Double?): Double? {
-        if (till?.unclosed == null) return openingFloat(till)
-        val amount = unclosedExpected ?: return null
-        return amount.takeIf { amountAllowed(CashBookKind.OPENING, it) }
+    fun morningOpen(till: TillDay?, carried: Double?, carriedRead: Boolean): MorningOpen? {
+        if (till?.unclosed == null) return MorningOpen(openingFloat(till), 0.0)
+        if (!carriedRead) return null
+        val amount = carried?.takeIf { amountAllowed(CashBookKind.OPENING, it) } ?: return MorningOpen(USUAL_FLOAT, 0.0)
+        return MorningOpen(amount, maxOf(0.0, cents(amount - USUAL_FLOAT)))
     }
-
-    /**
-     * Whether the morning count can be booked (#112): the drawer counted,
-     * 0,00 to 10 000,00 €, and 0,00 up to all of it to the safe, in cents —
-     * the evening close's rules, since it does the close's work.
-     */
-    fun morningCountAllowed(counted: Double?, toSafe: Double?): Boolean = closeAllowed(counted, toSafe)
 
     /** What to offer for the safe: all but the usual float. */
     fun toSafeSuggestion(counted: Double?): Double? = counted?.let { maxOf(0.0, cents(it - USUAL_FLOAT)) }
@@ -347,6 +350,13 @@ object Kassenbuch {
     }
 
     private fun cents(amount: Double): Double = (amount * 100).roundToLong() / 100.0
+}
+
+/** The one tap's bookings (#112): [opening] as the Anfangsbestand, then [toSafe] of it as Geldtransit to the safe. */
+data class MorningOpen(val opening: Double, val toSafe: Double) {
+    /** What stays in the drawer. */
+    val left: Double
+        get() = Math.round((opening - toSafe) * 100) / 100.0
 }
 
 /** The Kassenbuch: [SupabaseKassenbuchBackend] over the database's functions. */

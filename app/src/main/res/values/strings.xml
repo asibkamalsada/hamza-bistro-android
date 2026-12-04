@@ -1176,7 +1176,7 @@
     <string name="till_dishes">← Dishes</string>
     <string name="till_to_basket">Basket ➜</string>
     <string name="till_takeaway">Takeaway</string>
-    <string name="till_extra">Free amount, deposit back, clear</string>
+    <string name="till_extra">Free amount, deposit back, discount, clear</string>
     <string name="till_free">Free amount</string>
     <string name="till_free_text">What for</string>
     <string name="till_free_amount">Amount in €</string>
@@ -1192,6 +1192,23 @@
     <string name="till_free_refused" formatted="false">The till takes a free amount only with a text, €0.01 to €20.00, at 7 or 19 %.</string>
     <string name="till_pfand_refused">Deposit back is 1 to 99 bottles at €0.25, €0.15 or €0.08.</string>
     <string name="till_pay_out_refused">Nothing to take by card: deposit is paid out in cash.</string>
+    <string name="till_discount">Discount</string>
+    <string name="till_discount_reason">Reason (on the receipt)</string>
+    <string name="till_discount_by_percent">Percent</string>
+    <string name="till_discount_by_amount">Amount</string>
+    <string name="till_discount_percent">Percent, 1 to 100</string>
+    <string name="till_discount_rule">Off the food and drinks, never the deposit. One discount or staff meal per sale.</string>
+    <string name="till_discount_line_percent">Discount %1$d %% · %2$s</string>
+    <string name="till_discount_line">Discount · %1$s</string>
+    <string name="till_staff_meal">Staff meal</string>
+    <string name="till_staff_meal_reason">Reason, e.g. lunch on shift</string>
+    <string name="till_staff_meal_rule">The food and drinks for €0.00; a deposit is paid as always. On the receipt with its reason.</string>
+    <string name="till_staff_meal_line">Staff meal · %1$s</string>
+    <string name="till_discount_refused" formatted="false">The till takes a discount only with a reason, a whole 1 to 100 % or €0.01 up to the value of the food and drinks, and only one per sale.</string>
+    <string name="till_staff_meal_refused">A staff meal needs a reason and something to eat or drink in the basket, and only one per sale.</string>
+    <string name="till_nothing_to_pay">Nothing to take</string>
+    <string name="till_staff_meal_book">Book the staff meal</string>
+    <string name="till_nothing_to_pay_book">Close without money</string>
     <string name="till_not_open">The till is not open today: open it first, at the top of the Kasse or in the Kassenbuch.</string>
     <string name="till_closed">The till is closed for today. To sell again, reopen it in the Kassenbuch.</string>
     <string name="till_dine_in">Eat here</string>
@@ -1271,6 +1288,20 @@
     <string name="part_storno_reason_typed">Typed wrong</string>
     <string name="part_storno_reason_goodwill">Goodwill after a complaint</string>
     <string name="part_storno_done">Partial reversal #%1$d: %2$s back</string>
+    <!-- Verlauf: a past sale's receipt again (#110). A reprint says KOPIE on paper. -->
+    <string name="reprint_print">Print receipt</string>
+    <string name="reprint_show">Show QR</string>
+    <string name="reprint_print_for">Print a copy of the receipt for %1$s</string>
+    <string name="reprint_show_for">Show the receipt QR code for %1$s</string>
+    <string name="reprint_order">order #%1$d</string>
+    <string name="reprint_storno">reversal #%1$d</string>
+    <string name="reprint_part_storno">partial reversal #%1$d</string>
+    <string name="reprint_storno_of">the reversal of order #%1$d</string>
+    <string name="reprint_part_storno_of">a partial reversal of order #%1$d</string>
+    <string name="reprint_title">Receipt: %1$s</string>
+    <string name="reprint_printed">Copy printed</string>
+    <string name="reprint_none">There is no signed receipt for this.</string>
+    <string name="reprint_close">Close</string>
     <string name="part_storno_nothing_left">Nothing left to give back.</string>
     <string name="part_storno_error_after">Part of this order was taken back already – take back the rest as a partial reversal.</string>
     <string name="part_storno_error_line">That much of this line is not left.</string>
@@ -1286,14 +1317,9 @@
     <!-- #112: open the till from the Kasse. %s is the float, "85,00 €". -->
     <string name="till_open_till_text">The till is not open today. The float to book: %s. A different amount: in the Kassenbuch.</string>
     <string name="till_open_till">Open till · %s</string>
-    <!-- #112: the morning after a day nobody closed. %1$s is that day, "03.12.", %2$s what it ended with. -->
-    <string name="till_open_carry_text">The till of %1$s was not closed. According to the till, %2$s are in the drawer: the float.</string>
-    <string name="till_open_carry_wait">The till of %s was not closed. Reading what is in the drawer…</string>
-    <string name="till_count_first">Counted? Enter the amount</string>
-    <string name="till_count_title">Count the drawer</string>
-    <string name="till_count_intro">Count all the cash in the drawer. It becomes today’s float; what goes to the safe is booked as taken there.</string>
-    <string name="till_count_left">%s stays in the drawer as today’s float</string>
-    <string name="till_count_book">Book and open till</string>
+    <!-- #112: the morning after a day nobody closed. %1$s is that day, "03.12.", %2$s what went to the safe, %3$s the float. -->
+    <string name="till_open_carry_text">The till of %1$s was not closed. By the till, %2$s went to the safe in the evening; %3$s stay as the float.</string>
+    <string name="till_open_carry_wait">The till of %s was not closed. Reading what it ended with…</string>
     <string name="till_one_less">One %1$s less</string>
     <string name="till_one_more">One %1$s more</string>
     <string name="till_clear_title">Empty the whole basket?</string>

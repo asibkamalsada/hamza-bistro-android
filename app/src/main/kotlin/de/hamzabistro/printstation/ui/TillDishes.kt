@@ -15,9 +15,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -25,9 +23,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -40,7 +36,6 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -51,7 +46,6 @@ import de.hamzabistro.printstation.core.Kassenbuch
 import de.hamzabistro.printstation.core.TillState
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
-import java.util.Locale
 
 // The Kasse's dishes: the pane every order has, with where it is eaten over
 // the basket, "Kassieren" below it, and the sales still open.
@@ -155,22 +149,18 @@ private fun TillOpenBar(state: TillState, model: TillActions, onShow: () -> Unit
 
 /**
  * While no float is booked today: "Kasse öffnen" in one tap, without leaving
- * the Kasse. After an evening close the float is what it left; after a day
- * nobody closed — it ended at midnight with its takings still in the drawer —
- * what that day ended with by the till's reckoning, carried over. Counting
- * the drawer instead is offered, small: nobody has to ([TillMorningCount]).
- * A float of another amount: the Kassenbuch.
+ * the Kasse. After an evening close, the float it left. After a day nobody
+ * closed — in the evening all but the usual float went to the safe, uncounted
+ * — that day carried over as the till reckons it, and all of it above the
+ * float booked as gone to the safe: [Kassenbuch.morningOpen]. Nobody counts;
+ * whoever does, does it in the Kassenbuch, as a float of another amount.
  */
 @Composable
 private fun TillOpenTill(state: TillState, view: TillView, model: TillActions) {
     val day = state.status?.till ?: return
     if (!day.canOpen) return
-    var counting by rememberSaveable { mutableStateOf(false) }
-    // Opened (here, or on another device meanwhile): the form has done its work.
-    LaunchedEffect(day.canOpen) { if (!day.canOpen) counting = false }
     LaunchedEffect(day.unclosed) { day.unclosed?.let(model::loadCarryOver) }
-    val amount = view.oneTapFloat(day)
-    val float = amount?.let { Format.euro(it) }
+    val open = view.morningOpen(day)
     val unclosed = day.unclosed?.let { runCatching { DAY.format(LocalDate.parse(it)) }.getOrDefault(it) }
     Surface(
         shape = MaterialTheme.shapes.medium,
@@ -178,101 +168,28 @@ private fun TillOpenTill(state: TillState, view: TillView, model: TillActions) {
         contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
         modifier = Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 8.dp),
     ) {
-        Column(Modifier.padding(start = 14.dp, end = 14.dp, top = 8.dp, bottom = if (unclosed != null) 0.dp else 8.dp)) {
+        Column(Modifier.padding(horizontal = 14.dp, vertical = 8.dp)) {
             Row(Modifier.heightIn(min = 52.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     when {
-                        unclosed == null -> stringResource(R.string.till_open_till_text, float.orEmpty())
-                        float != null -> stringResource(R.string.till_open_carry_text, unclosed, float)
-                        else -> stringResource(R.string.till_open_carry_wait, unclosed)
+                        open == null -> stringResource(R.string.till_open_carry_wait, unclosed.orEmpty())
+                        unclosed != null && open.toSafe > 0 ->
+                            stringResource(R.string.till_open_carry_text, unclosed, Format.euro(open.toSafe), Format.euro(open.left))
+                        else -> stringResource(R.string.till_open_till_text, Format.euro(open.left))
                     },
                     fontSize = 17.sp,
                     lineHeight = 21.sp,
                     modifier = Modifier.weight(1f),
                 )
                 Spacer(Modifier.width(8.dp))
-                when {
-                    view.opening || float == null -> CircularProgressIndicator(Modifier.size(28.dp))
-                    else ->
-                        Button(onClick = model::openTill, enabled = !state.busy) {
-                            Text(stringResource(R.string.till_open_till, float), fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 1)
-                        }
+                if (view.opening || open == null) CircularProgressIndicator(Modifier.size(28.dp))
+                else Button(onClick = model::openTill, enabled = !state.busy) {
+                    Text(stringResource(R.string.till_open_till, Format.euro(open.left)), fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 1)
                 }
             }
-            if (!counting) view.openError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-            if (unclosed != null) {
-                TextButton(onClick = { counting = true }, enabled = !view.opening && !state.busy) {
-                    Text(stringResource(R.string.till_count_first), style = MaterialTheme.typography.bodySmall)
-                }
-            }
+            view.openError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         }
     }
-    if (counting) {
-        TillMorningCount(
-            busy = view.opening,
-            error = view.openError,
-            onCount = model::countAndOpen,
-            onDismiss = { counting = false },
-        )
-    }
-}
-
-/**
- * The count the evening did not do, done in the morning: what is in the
- * drawer, and how much of it goes to the safe — all but the usual float,
- * unless typed otherwise. Booked as today's Anfangsbestand and a Geldtransit.
- * Nothing is suggested for the count: it is counted, not confirmed.
- */
-@Composable
-private fun TillMorningCount(busy: Boolean, error: String?, onCount: (Double, Double) -> Unit, onDismiss: () -> Unit) {
-    var counted by rememberSaveable { mutableStateOf("") }
-    var safe by rememberSaveable { mutableStateOf("") }
-    var safeTyped by rememberSaveable { mutableStateOf(false) }
-    val countedValue = Kassenbuch.parseEuro(counted)
-    val safeValue = if (safeTyped) Kassenbuch.parseEuro(safe) else Kassenbuch.toSafeSuggestion(countedValue)
-    val ready = !busy && Kassenbuch.morningCountAllowed(countedValue, safeValue)
-    AlertDialog(
-        onDismissRequest = { if (!busy) onDismiss() },
-        title = { Text(stringResource(R.string.till_count_title)) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(stringResource(R.string.till_count_intro))
-                OutlinedTextField(
-                    value = counted,
-                    onValueChange = { counted = it.take(12) },
-                    label = { Text(stringResource(R.string.kb_counted)) },
-                    singleLine = true,
-                    isError = counted.isNotBlank() && countedValue == null,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                OutlinedTextField(
-                    value = if (safeTyped) safe else safeValue?.let { String.format(Locale.GERMANY, "%.2f", it) } ?: "",
-                    onValueChange = {
-                        safe = it.take(12)
-                        safeTyped = true
-                    },
-                    label = { Text(stringResource(R.string.kb_to_safe)) },
-                    singleLine = true,
-                    isError = countedValue != null && !Kassenbuch.morningCountAllowed(countedValue, safeValue),
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    supportingText = {
-                        if (countedValue != null && safeValue != null && ready) {
-                            Text(stringResource(R.string.till_count_left, Format.euro(Math.round((countedValue - safeValue) * 100) / 100.0)))
-                        }
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-            }
-        },
-        confirmButton = {
-            Button(onClick = { if (countedValue != null && safeValue != null) onCount(countedValue, safeValue) }, enabled = ready) {
-                Text(stringResource(R.string.till_count_book))
-            }
-        },
-        dismissButton = { TextButton(onClick = onDismiss, enabled = !busy) { Text(stringResource(R.string.cancel_back)) } },
-    )
 }
 
 private val DAY: DateTimeFormatter = DateTimeFormatter.ofPattern("dd.MM.")

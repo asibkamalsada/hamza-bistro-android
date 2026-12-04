@@ -74,7 +74,7 @@ class TillScreenTest {
         compose.waitForIdle()
         assertEquals(3, till.state.value.lines.first().qty)
         // In the menu where the bin was, and asked first.
-        compose.onNodeWithContentDescription("Free amount, deposit back, clear").performClick()
+        compose.onNodeWithContentDescription("Free amount, deposit back, discount, clear").performClick()
         compose.onNodeWithText("Empty the basket").performClick()
         compose.waitForIdle()
         assertEquals(2, till.state.value.lines.size)
@@ -83,7 +83,7 @@ class TillScreenTest {
         assertTrue(till.state.value.lines.isEmpty())
         compose.onNodeWithTag(BASKET_GO_TAG).assertIsNotEnabled()
         // Bottles back from the same menu: a line of the basket (20261128210000).
-        compose.onNodeWithContentDescription("Free amount, deposit back, clear").performClick()
+        compose.onNodeWithContentDescription("Free amount, deposit back, discount, clear").performClick()
         compose.onNodeWithText("Deposit back").performClick()
         compose.onNodeWithText("Add").performClick()
         compose.waitForIdle()

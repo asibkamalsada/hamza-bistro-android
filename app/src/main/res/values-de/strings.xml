@@ -1175,7 +1175,7 @@
     <string name="till_dishes">← Gerichte</string>
     <string name="till_to_basket">Zur Kasse ➜</string>
     <string name="till_takeaway">Mitnehmen</string>
-    <string name="till_extra">Freier Betrag, Pfand zurück, löschen</string>
+    <string name="till_extra">Freier Betrag, Pfand zurück, Rabatt, löschen</string>
     <string name="till_free">Freier Betrag</string>
     <string name="till_free_text">Wofür</string>
     <string name="till_free_amount">Betrag in €</string>
@@ -1191,6 +1191,23 @@
     <string name="till_free_refused" formatted="false">Ein freier Betrag braucht einen Text, 0,01 bis 20,00 €, 7 oder 19 %.</string>
     <string name="till_pfand_refused">Pfand zurück: 1 bis 99 Flaschen zu 0,25, 0,15 oder 0,08 €.</string>
     <string name="till_pay_out_refused">Nichts per Karte zu nehmen: Pfand wird bar ausgezahlt.</string>
+    <string name="till_discount">Rabatt</string>
+    <string name="till_discount_reason">Grund (steht auf dem Beleg)</string>
+    <string name="till_discount_by_percent">Prozent</string>
+    <string name="till_discount_by_amount">Betrag</string>
+    <string name="till_discount_percent">Prozent, 1 bis 100</string>
+    <string name="till_discount_rule">Auf Speisen und Getränke, nie aufs Pfand. Je Verkauf ein Rabatt oder ein Personalessen.</string>
+    <string name="till_discount_line_percent">Rabatt %1$d %% · %2$s</string>
+    <string name="till_discount_line">Rabatt · %1$s</string>
+    <string name="till_staff_meal">Personalessen</string>
+    <string name="till_staff_meal_reason">Grund, z. B. Mittagessen Schicht</string>
+    <string name="till_staff_meal_rule">Speisen und Getränke für 0,00 €; Pfand wird wie immer bezahlt. Steht mit dem Grund auf dem Beleg.</string>
+    <string name="till_staff_meal_line">Personalessen · %1$s</string>
+    <string name="till_discount_refused" formatted="false">Ein Rabatt braucht einen Grund, ganze 1 bis 100 % oder 0,01 € bis zum Wert der Speisen und Getränke, und nur einer je Verkauf.</string>
+    <string name="till_staff_meal_refused">Ein Personalessen braucht einen Grund und etwas zu essen oder zu trinken im Korb, und nur eins je Verkauf.</string>
+    <string name="till_nothing_to_pay">Nichts zu kassieren</string>
+    <string name="till_staff_meal_book">Personalessen buchen</string>
+    <string name="till_nothing_to_pay_book">Ohne Geld abschließen</string>
     <string name="till_not_open">Die Kasse ist heute nicht geöffnet: erst öffnen, oben auf der Kasse oder im Kassenbuch.</string>
     <string name="till_closed">Die Kasse ist für heute geschlossen. Um wieder zu verkaufen, im Kassenbuch „Wieder öffnen“.</string>
     <string name="till_dine_in">Hier essen</string>
@@ -1270,6 +1287,20 @@
     <string name="part_storno_reason_typed">Falsch getippt</string>
     <string name="part_storno_reason_goodwill">Kulanz nach Reklamation</string>
     <string name="part_storno_done">Teilstorno #%1$d: %2$s zurück</string>
+    <!-- Verlauf: der Beleg eines früheren Verkaufs noch einmal (#110). Ein Nachdruck sagt KOPIE auf dem Papier. -->
+    <string name="reprint_print">Beleg drucken</string>
+    <string name="reprint_show">QR zeigen</string>
+    <string name="reprint_print_for">Kopie des Belegs drucken für %1$s</string>
+    <string name="reprint_show_for">QR-Code des Belegs zeigen für %1$s</string>
+    <string name="reprint_order">Bestellung #%1$d</string>
+    <string name="reprint_storno">Storno #%1$d</string>
+    <string name="reprint_part_storno">Teilstorno #%1$d</string>
+    <string name="reprint_storno_of">Storno zu Bestellung #%1$d</string>
+    <string name="reprint_part_storno_of">Teilstorno zu Bestellung #%1$d</string>
+    <string name="reprint_title">Beleg: %1$s</string>
+    <string name="reprint_printed">Kopie gedruckt</string>
+    <string name="reprint_none">Dafür gibt es keinen signierten Beleg.</string>
+    <string name="reprint_close">Schließen</string>
     <string name="part_storno_nothing_left">Nichts mehr zurückzugeben.</string>
     <string name="part_storno_error_after">Von dieser Bestellung wurde schon ein Teil zurückgegeben – den Rest per Teilstorno zurückgeben.</string>
     <string name="part_storno_error_line">So viel ist von dieser Position nicht mehr da.</string>
@@ -1285,14 +1316,9 @@
     <!-- #112: die Kasse an der Kasse öffnen. %s ist der Anfangsbestand, „85,00 €“. -->
     <string name="till_open_till_text">Die Kasse ist heute nicht geöffnet. Anfangsbestand: %s. Ein anderer Betrag: im Kassenbuch.</string>
     <string name="till_open_till">Kasse öffnen · %s</string>
-    <!-- #112: der Morgen nach einem Tag, den niemand geschlossen hat. %1$s ist der Tag, „03.12.“, %2$s womit er endete. -->
-    <string name="till_open_carry_text">Die Kasse vom %1$s wurde nicht geschlossen. Laut Kasse sind %2$s in der Schublade: der Anfangsbestand.</string>
-    <string name="till_open_carry_wait">Die Kasse vom %s wurde nicht geschlossen. Lese, was in der Schublade ist …</string>
-    <string name="till_count_first">Gezählt? Betrag eingeben</string>
-    <string name="till_count_title">Kasse zählen</string>
-    <string name="till_count_intro">Das ganze Bargeld in der Kasse zählen. Es ist der heutige Anfangsbestand; was in den Tresor geht, wird als Geldtransit gebucht.</string>
-    <string name="till_count_left">%s bleiben als Anfangsbestand in der Kasse</string>
-    <string name="till_count_book">Buchen und Kasse öffnen</string>
+    <!-- #112: der Morgen nach einem Tag, den niemand geschlossen hat. %1$s ist der Tag, „03.12.“, %2$s was in den Tresor ging, %3$s der Anfangsbestand. -->
+    <string name="till_open_carry_text">Die Kasse vom %1$s wurde nicht geschlossen. Laut Kasse gingen abends %2$s in den Tresor; %3$s bleiben als Anfangsbestand.</string>
+    <string name="till_open_carry_wait">Die Kasse vom %s wurde nicht geschlossen. Lese, womit der Tag endete …</string>
     <string name="till_one_less">%1$s: eins weniger</string>
     <string name="till_one_more">%1$s: eins mehr</string>
     <string name="till_clear_title">Alle Gerichte löschen?</string>
