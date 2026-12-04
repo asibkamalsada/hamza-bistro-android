@@ -1373,4 +1373,30 @@
     <string name="report_months_web_orders">Website orders</string>
     <string name="report_months_new_share">New customers %</string>
     <string name="report_growth_needs_update">Progress and customers come with the server update (20261128180000_growth_report).</string>
+
+    <!-- Hospitality receipt and invoice to … (#113) -->
+    <string name="bewirtung_print">Hospitality receipt</string>
+    <string name="bewirtung_print_for">Print a hospitality receipt for %1$s</string>
+    <string name="bewirtung_printed">Hospitality receipt printed.</string>
+    <string name="invoice_open">Invoice to …</string>
+    <string name="invoice_open_for">Invoice with a name for %1$s</string>
+    <string name="invoice_title">Invoice for order #%1$d</string>
+    <string name="invoice_number">Invoice no. %1$s</string>
+    <string name="invoice_on_receipt">It is on the receipt now: on paper and behind the QR code.</string>
+    <string name="invoice_printed">Invoice printed.</string>
+    <string name="invoice_hint_small">Up to 250 € the name is enough; the address is optional.</string>
+    <string name="invoice_hint_full">Above 250 €: name and full address (§ 14 UStG).</string>
+    <string name="invoice_name">Name or company</string>
+    <string name="invoice_address">Address (optional)</string>
+    <string name="invoice_address_needed">Address (street, postcode town)</string>
+    <string name="invoice_final">“Create invoice” gives it a number. Name and address cannot be changed after that.</string>
+    <string name="invoice_issue">Create invoice</string>
+    <string name="invoice_sending">Creating …</string>
+    <string name="invoice_print">Print invoice</string>
+    <string name="invoice_needs_update">Invoices come with the server update (%1$s).</string>
+    <string name="invoice_not_staff">Staff only.</string>
+    <string name="invoice_bad_text">Name up to 80 characters, address up to 4 lines and 200 characters.</string>
+    <string name="invoice_needs_address">Above 250 € the invoice needs the address.</string>
+    <string name="invoice_not_delivered">Only a paid sale that was not taken back gets an invoice.</string>
+    <string name="invoice_already">This sale has an invoice already, to someone else.</string>
 </resources>

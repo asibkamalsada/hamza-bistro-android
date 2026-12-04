@@ -269,6 +269,8 @@ fun HistoryScreen(staff: StaffViewModel, navigation: @Composable () -> Unit) {
                             canPrint,
                             history,
                         )
+                        // Bewirtungsbeleg and "Rechnung an …" (#113).
+                        SaleExtras(SaleRef(order.id, order.orderNumber, order.total), copy = true, Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
                     }
                     StornoLine(
                         order,

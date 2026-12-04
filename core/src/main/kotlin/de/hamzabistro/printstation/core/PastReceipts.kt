@@ -21,6 +21,8 @@ data class PastReceipts(
     val storno: StornoLink? = null,
     /** Its Teilstornos (order_part_storno_list()), oldest first; empty on a database without them. */
     @SerialName("part_stornos") val partStornos: List<PartStornoLink> = emptyList(),
+    /** "Rechnung an …" (#113): the sale's invoice; null when it has none, or on a database without them. */
+    val invoice: Invoice? = null,
 ) {
     /** The Storno's receipt; null when its till did not sign it. */
     val stornoReceipt: CounterReceipt?
