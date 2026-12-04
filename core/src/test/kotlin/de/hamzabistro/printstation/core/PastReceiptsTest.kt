@@ -19,9 +19,9 @@ class PastReceiptsTest {
 
     @AfterTest fun close() = test.close()
 
-    private val token = "0123456789abcdef0123456789abcdef"
-    private val stornoToken = "fedcba9876543210fedcba9876543210"
-    private val partToken = "00112233445566778899aabbccddeeff"
+    private val token = "a".repeat(32)
+    private val stornoToken = "b".repeat(32)
+    private val partToken = "c".repeat(32)
 
     // ---------------------------------------------------------------------
     // Which orders offer their receipts
