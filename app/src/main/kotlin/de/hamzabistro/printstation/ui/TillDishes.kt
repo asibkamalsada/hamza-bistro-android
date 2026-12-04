@@ -16,8 +16,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -26,6 +28,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -40,7 +43,10 @@ import androidx.compose.ui.unit.sp
 import de.hamzabistro.printstation.R
 import de.hamzabistro.printstation.core.CounterSale
 import de.hamzabistro.printstation.core.CounterSales
+import de.hamzabistro.printstation.core.Kassenbuch
 import de.hamzabistro.printstation.core.TillState
+import java.time.Instant
+import kotlinx.coroutines.delay
 
 // The Kasse's dishes: the pane every order has, with where it is eaten over
 // the basket, "Kassieren" below it, and the sales still open.
@@ -65,7 +71,13 @@ internal fun TillDishesPane(state: TillState, view: TillView, photos: Map<String
             go = {
                 GoButton(stringResource(R.string.till_ring_up), Format.euro(total), state.lines.isNotEmpty() && !state.busy, model::ringUp, it)
             },
-            above = { TillOpenBar(state, model) { openUp = true } },
+            above = {
+                Column {
+                    TillOpenTill(state, view, model)
+                    TillCloseReminder(state, view)
+                    TillOpenBar(state, model) { openUp = true }
+                }
+            },
             problem = state.problem?.let { problem -> @Composable { modifier: Modifier -> TillProblemCard(problem, model::dismissProblem, modifier) } },
         )
         if (openUp && state.open.isNotEmpty()) TillOpenSales(state, onResume = model::resume, onDismiss = { openUp = false })
@@ -132,6 +144,77 @@ private fun TillOpenBar(state: TillState, model: TillActions, onShow: () -> Unit
         }
     }
 }
+
+// ---------------------------------------------------------------------------
+// Opening and closing the till (#112)
+// ---------------------------------------------------------------------------
+
+/**
+ * "Kasse öffnen" in one tap, while no float is booked today: the suggested
+ * float — what the last close left, else the usual — as the Anfangsbestand,
+ * without leaving the Kasse. A different float is booked in the Kassenbuch.
+ */
+@Composable
+private fun TillOpenTill(state: TillState, view: TillView, model: TillActions) {
+    val day = state.status?.till ?: return
+    if (!day.canOpen) return
+    val float = Format.euro(Kassenbuch.openingFloat(day))
+    Surface(
+        shape = MaterialTheme.shapes.medium,
+        color = MaterialTheme.colorScheme.tertiaryContainer,
+        contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+        modifier = Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 8.dp),
+    ) {
+        Column(Modifier.padding(horizontal = 14.dp, vertical = 8.dp)) {
+            Row(Modifier.heightIn(min = 52.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    stringResource(R.string.till_open_till_text, float),
+                    fontSize = 17.sp,
+                    lineHeight = 21.sp,
+                    modifier = Modifier.weight(1f),
+                )
+                Spacer(Modifier.width(8.dp))
+                if (view.opening) CircularProgressIndicator(Modifier.size(28.dp))
+                else Button(onClick = model::openTill, enabled = !state.busy) {
+                    Text(stringResource(R.string.till_open_till, float), fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                }
+            }
+            view.openError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+        }
+    }
+}
+
+/**
+ * "Kasse noch nicht geschlossen": the float is booked, the till not closed,
+ * and the shop's closing time has come. Looked at again every half minute,
+ * since a tablet may stand on this screen all evening.
+ */
+@Composable
+private fun TillCloseReminder(state: TillState, view: TillView) {
+    val now by produceState(Instant.now()) {
+        while (true) {
+            delay(REMINDER_TICK_MS)
+            value = Instant.now()
+        }
+    }
+    if (!Kassenbuch.closeReminderDue(state.status?.till, view.hours, now)) return
+    Surface(
+        shape = MaterialTheme.shapes.medium,
+        color = MaterialTheme.colorScheme.errorContainer,
+        contentColor = MaterialTheme.colorScheme.onErrorContainer,
+        modifier = Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 8.dp),
+    ) {
+        Text(
+            stringResource(R.string.till_close_reminder),
+            fontSize = 17.sp,
+            lineHeight = 21.sp,
+            fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.heightIn(min = 52.dp).padding(horizontal = 14.dp, vertical = 14.dp),
+        )
+    }
+}
+
+private const val REMINDER_TICK_MS = 30_000L
 
 /** All of them, over the whole screen: which, since when, where, and what is the matter with it. */
 @Composable

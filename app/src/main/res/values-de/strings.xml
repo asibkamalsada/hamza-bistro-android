@@ -1191,7 +1191,7 @@
     <string name="till_free_refused" formatted="false">Ein freier Betrag braucht einen Text, 0,01 bis 20,00 €, 7 oder 19 %.</string>
     <string name="till_pfand_refused">Pfand zurück: 1 bis 99 Flaschen zu 0,25, 0,15 oder 0,08 €.</string>
     <string name="till_pay_out_refused">Nichts per Karte zu nehmen: Pfand wird bar ausgezahlt.</string>
-    <string name="till_not_open">Die Kasse ist heute nicht geöffnet: erst im Kassenbuch den Anfangsbestand zählen.</string>
+    <string name="till_not_open">Die Kasse ist heute nicht geöffnet: erst „Kasse öffnen“ tippen, oder im Kassenbuch den Anfangsbestand zählen.</string>
     <string name="till_closed">Die Kasse ist für heute geschlossen. Um wieder zu verkaufen, im Kassenbuch „Wieder öffnen“.</string>
     <string name="till_dine_in">Hier essen</string>
     <string name="till_ring_up">Kassieren</string>
@@ -1280,8 +1280,12 @@
     <string name="till_dismiss">Meldung ausblenden</string>
     <string name="till_training_end">Training beenden</string>
     <string name="till_off_strip">TRAINING – Kasse ist aus: Signatur nicht eingeschaltet</string>
-    <string name="till_not_open_strip">Kasse nicht geöffnet – Kassenbuch: Anfangsbestand zählen</string>
+    <string name="till_not_open_strip">Kasse nicht geöffnet – „Kasse öffnen“ tippen</string>
     <string name="till_closed_strip">Kasse für heute geschlossen – Kassenbuch: wieder öffnen</string>
+    <!-- #112: die Kasse an der Kasse öffnen, und die Erinnerung, sie zu schließen. %s ist der Anfangsbestand, „85,00 €“. -->
+    <string name="till_open_till_text">Die Kasse ist heute nicht geöffnet. Anfangsbestand: %s. Ein anderer Betrag: im Kassenbuch.</string>
+    <string name="till_open_till">Kasse öffnen · %s</string>
+    <string name="till_close_reminder">Kasse noch nicht geschlossen – es ist Ladenschluss. Kassenbuch: Kasse schließen.</string>
     <string name="till_one_less">%1$s: eins weniger</string>
     <string name="till_one_more">%1$s: eins mehr</string>
     <string name="till_clear_title">Alle Gerichte löschen?</string>

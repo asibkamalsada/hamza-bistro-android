@@ -60,7 +60,13 @@ data class TillDay(
     val opened: Boolean = false,
     @SerialName("require_open") val requireOpen: Boolean = false,
     val closed: TillClosing? = null,
+    /** What the last close before today left in the drawer: the float to offer (#112). */
+    val carry: Double? = null,
 ) {
+    /** The float is not booked today and the till is not closed: "Kasse öffnen" is offered (#112). */
+    val canOpen: Boolean
+        get() = !opened && closed == null
+
     val shut: TillShut?
         get() =
             when {

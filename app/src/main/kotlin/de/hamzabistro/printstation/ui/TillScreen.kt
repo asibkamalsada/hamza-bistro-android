@@ -37,17 +37,23 @@ import de.hamzabistro.printstation.core.CardChoice
 import de.hamzabistro.printstation.core.CardTerminal
 import de.hamzabistro.printstation.core.CardTerminals
 import de.hamzabistro.printstation.core.Bestsellers
+import de.hamzabistro.printstation.core.CashBookError
+import de.hamzabistro.printstation.core.CashBookException
+import de.hamzabistro.printstation.core.CashBookKind
 import de.hamzabistro.printstation.core.CounterError
 import de.hamzabistro.printstation.core.CounterSale
 import de.hamzabistro.printstation.core.CounterSales
+import de.hamzabistro.printstation.core.Kassenbuch
 import de.hamzabistro.printstation.core.NeedsServerUpdateException
 import de.hamzabistro.printstation.core.OrderMenu
 import de.hamzabistro.printstation.core.PrinterException
+import de.hamzabistro.printstation.core.ShopHours
 import de.hamzabistro.printstation.core.Till
 import de.hamzabistro.printstation.core.TillProblem
 import de.hamzabistro.printstation.core.TillShut
 import de.hamzabistro.printstation.core.TillState
 import de.hamzabistro.printstation.core.TillStep
+import java.util.UUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
@@ -71,6 +77,12 @@ data class TillView(
     val printing: Boolean = false,
     val printed: Boolean = false,
     val printError: String? = null,
+    /** The shop's hours, for the reminder to close at closing time (#112); null until read. */
+    val hours: ShopHours? = null,
+    /** "Kasse öffnen" is on its way (#112). */
+    val opening: Boolean = false,
+    /** Why opening the till failed, in words. */
+    val openError: String? = null,
 )
 
 /** What the Kasse's screen can be asked to do: [TillViewModel] does it, a drawing in a test only notes it. */
@@ -133,6 +145,9 @@ interface TillActions {
     fun dismissProblem()
 
     fun printReceipt()
+
+    /** "Kasse öffnen" (#112): books the suggested float as today's Anfangsbestand. */
+    fun openTill() {}
 }
 
 /**
@@ -176,6 +191,57 @@ class TillViewModel(application: Application) : AndroidViewModel(application), T
         step { till.refresh() }
         viewModelScope.launch { graph.refreshCardTerminals() }
         loadMenu()
+        loadHours()
+    }
+
+    /**
+     * The shop's hours for the closing reminder: what the queue last read, at
+     * once, then read again — a device standing on the Kasse may never show
+     * the queue. A failure keeps what there was.
+     */
+    private fun loadHours() {
+        graph.shopView.value.hours?.let { hours -> _view.update { it.copy(hours = hours) } }
+        viewModelScope.launch {
+            val hours =
+                try {
+                    graph.shop.hours()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    graph.logger.warn("Reading the shop's hours for the Kasse failed: ${e.javaClass.simpleName}")
+                    null
+                } ?: return@launch
+            _view.update { it.copy(hours = hours) }
+        }
+    }
+
+    /** The Anfangsbestand's id: kept until it is booked, so a tap again after a lost answer is the same entry. */
+    private var openId: String? = null
+
+    override fun openTill() {
+        if (_view.value.opening) return
+        val day = state.value.status?.till ?: return
+        if (!day.canOpen) return
+        val float = Kassenbuch.openingFloat(day)
+        val id = openId ?: UUID.randomUUID().toString().also { openId = it }
+        _view.update { it.copy(opening = true, openError = null) }
+        viewModelScope.launch {
+            val error =
+                try {
+                    graph.kassenbuch.add(id, CashBookKind.OPENING, float, null, null)
+                    null
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: CashBookException) {
+                    // Booked meanwhile, on another device or by the lost answer: open all the same.
+                    if (e.reason == CashBookError.OPENING_TWICE) null else failureText(app, e)
+                } catch (e: Exception) {
+                    failureText(app, e)
+                }
+            if (error == null) openId = null
+            _view.update { it.copy(opening = false, openError = error) }
+            step { till.refresh() }
+        }
     }
 
     override fun loadMenu() {

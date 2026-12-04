@@ -263,6 +263,31 @@ object Kassenbuch {
     /** The float to offer: what the last close left, else the usual. */
     fun floatSuggestion(drawer: CashDrawer?): Double = drawer?.carry ?: USUAL_FLOAT
 
+    /** The same for the Kasse, from counter_status().till (#112). */
+    fun openingFloat(till: TillDay?): Double = till?.carry ?: USUAL_FLOAT
+
+    /**
+     * When the till should be closed today (#112): the shop's closing time
+     * today, Leipzig time, as the hours say it — the special day's where
+     * there is one. Null on a day without hours (a closed special day), or
+     * hours not read.
+     */
+    fun closingTime(hours: ShopHours?, now: Instant): Instant? {
+        val today = hours?.todayAt(now) ?: return null
+        val closes = today.closes ?: return null
+        return today.day.atStartOfDay(AlarmPolicy.LEIPZIG).plusMinutes(closes.toLong()).toInstant()
+    }
+
+    /**
+     * "Kasse noch nicht geschlossen" (#112): the float is booked today, the
+     * till is not closed, and the shop's closing time has come.
+     */
+    fun closeReminderDue(till: TillDay?, hours: ShopHours?, now: Instant): Boolean {
+        if (till == null || !till.opened || till.closed != null) return false
+        val closing = closingTime(hours, now) ?: return false
+        return !now.isBefore(closing)
+    }
+
     /** What to offer for the safe: all but the usual float. */
     fun toSafeSuggestion(counted: Double?): Double? = counted?.let { maxOf(0.0, cents(it - USUAL_FLOAT)) }
 

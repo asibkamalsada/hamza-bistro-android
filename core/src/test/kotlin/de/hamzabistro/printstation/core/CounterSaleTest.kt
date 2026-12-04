@@ -192,10 +192,14 @@ class CounterSaleTest {
                 """"expected":411.3,"difference":1,"to_safe":327.3,"left":85},"carry":null,"unclosed":null}}""",
         )
         test.reply(200, """{"enabled":true,"open":0,"stale":0,"till":{"opened":false,"require_open":false,"closed":null}}""")
-        assertEquals(TillShut.NOT_OPEN, backend.status()!!.shut)
+        val notOpen = backend.status()!!
+        assertEquals(TillShut.NOT_OPEN, notOpen.shut)
+        assertEquals(85.0, notOpen.till!!.carry)
+        assertTrue(notOpen.till.canOpen)
         val closed = backend.status()!!
         assertEquals(TillShut.CLOSED, closed.shut)
-        assertEquals(327.3, closed.till!!.closed!!.toSafe)
+        assertFalse(closed.till!!.canOpen)
+        assertEquals(327.3, closed.till.closed!!.toSafe)
         assertNull(backend.status()!!.shut)
         assertNull(CounterStatus(true, 0, 0).shut)
         assertNull(TillDay(opened = true, requireOpen = true).shut)
