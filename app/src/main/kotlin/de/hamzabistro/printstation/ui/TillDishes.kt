@@ -16,8 +16,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -40,7 +42,10 @@ import androidx.compose.ui.unit.sp
 import de.hamzabistro.printstation.R
 import de.hamzabistro.printstation.core.CounterSale
 import de.hamzabistro.printstation.core.CounterSales
+import de.hamzabistro.printstation.core.Kassenbuch
 import de.hamzabistro.printstation.core.TillState
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
 
 // The Kasse's dishes: the pane every order has, with where it is eaten over
 // the basket, "Kassieren" below it, and the sales still open.
@@ -65,14 +70,19 @@ internal fun TillDishesPane(state: TillState, view: TillView, photos: Map<String
             go = {
                 GoButton(stringResource(R.string.till_ring_up), Format.euro(total), state.lines.isNotEmpty() && !state.busy, model::ringUp, it)
             },
-            above = { TillOpenBar(state, model) { openUp = true } },
+            above = {
+                Column {
+                    TillOpenTill(state, view, model)
+                    TillOpenBar(state, model) { openUp = true }
+                }
+            },
             problem = state.problem?.let { problem -> @Composable { modifier: Modifier -> TillProblemCard(problem, model::dismissProblem, modifier) } },
         )
         if (openUp && state.open.isNotEmpty()) TillOpenSales(state, onResume = model::resume, onDismiss = { openUp = false })
     }
 }
 
-/** Mitnehmen or hier essen, and everything out again. */
+/** Mitnehmen or hier essen; one menu for a free amount, Pfand back (20261128210000) and everything out again. */
 @Composable
 private fun TillWhere(state: TillState, model: TillActions, modifier: Modifier) {
     Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -83,7 +93,8 @@ private fun TillWhere(state: TillState, model: TillActions, modifier: Modifier) 
         ) {
             model.setDineIn(it == 1)
         }
-        EmptyBasketButton(state.lines.isNotEmpty() && !state.busy, model::clear)
+        // Where the bin was, as big: the row and the basket keep their room.
+        TillBasketMenu(!state.busy, canClear = state.lines.isNotEmpty() && !state.busy, onAdd = model::add, onClear = model::clear)
     }
 }
 
@@ -131,6 +142,57 @@ private fun TillOpenBar(state: TillState, model: TillActions, onShow: () -> Unit
         }
     }
 }
+
+// ---------------------------------------------------------------------------
+// Opening the till (#112)
+// ---------------------------------------------------------------------------
+
+/**
+ * While no float is booked today: "Kasse öffnen" in one tap, without leaving
+ * the Kasse. After an evening close, the float it left. After a day nobody
+ * closed — in the evening all but the usual float went to the safe, uncounted
+ * — that day carried over as the till reckons it, and all of it above the
+ * float booked as gone to the safe: [Kassenbuch.morningOpen]. Nobody counts;
+ * whoever does, does it in the Kassenbuch, as a float of another amount.
+ */
+@Composable
+private fun TillOpenTill(state: TillState, view: TillView, model: TillActions) {
+    val day = state.status?.till ?: return
+    if (!day.canOpen) return
+    LaunchedEffect(day.unclosed) { day.unclosed?.let(model::loadCarryOver) }
+    val open = view.morningOpen(day)
+    val unclosed = day.unclosed?.let { runCatching { DAY.format(LocalDate.parse(it)) }.getOrDefault(it) }
+    Surface(
+        shape = MaterialTheme.shapes.medium,
+        color = MaterialTheme.colorScheme.tertiaryContainer,
+        contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+        modifier = Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 8.dp),
+    ) {
+        Column(Modifier.padding(horizontal = 14.dp, vertical = 8.dp)) {
+            Row(Modifier.heightIn(min = 52.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    when {
+                        open == null -> stringResource(R.string.till_open_carry_wait, unclosed.orEmpty())
+                        unclosed != null && open.toSafe > 0 ->
+                            stringResource(R.string.till_open_carry_text, unclosed, Format.euro(open.toSafe), Format.euro(open.left))
+                        else -> stringResource(R.string.till_open_till_text, Format.euro(open.left))
+                    },
+                    fontSize = 17.sp,
+                    lineHeight = 21.sp,
+                    modifier = Modifier.weight(1f),
+                )
+                Spacer(Modifier.width(8.dp))
+                if (view.opening || open == null) CircularProgressIndicator(Modifier.size(28.dp))
+                else Button(onClick = model::openTill, enabled = !state.busy) {
+                    Text(stringResource(R.string.till_open_till, Format.euro(open.left)), fontSize = 17.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                }
+            }
+            view.openError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+        }
+    }
+}
+
+private val DAY: DateTimeFormatter = DateTimeFormatter.ofPattern("dd.MM.")
 
 /** All of them, over the whole screen: which, since when, where, and what is the matter with it. */
 @Composable
