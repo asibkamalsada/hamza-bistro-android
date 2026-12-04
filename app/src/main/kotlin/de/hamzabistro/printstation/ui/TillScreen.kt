@@ -45,6 +45,7 @@ import de.hamzabistro.printstation.core.OrderMenu
 import de.hamzabistro.printstation.core.PrinterException
 import de.hamzabistro.printstation.core.Till
 import de.hamzabistro.printstation.core.TillProblem
+import de.hamzabistro.printstation.core.TillShut
 import de.hamzabistro.printstation.core.TillState
 import de.hamzabistro.printstation.core.TillStep
 import kotlinx.coroutines.CancellationException
@@ -408,6 +409,9 @@ private fun TillHeader(state: TillState, model: TillActions, navigation: @Compos
         navigation,
         note =
             when {
+                // Not opened, or closed for the evening (20261204100000): the Kassenbuch says how.
+                !training && state.status?.shut == TillShut.NOT_OPEN -> stringResource(R.string.till_not_open_strip)
+                !training && state.status?.shut == TillShut.CLOSED -> stringResource(R.string.till_closed_strip)
                 !training -> null
                 state.off -> stringResource(R.string.till_off_strip)
                 else -> stringResource(R.string.till_training_strip)
@@ -470,6 +474,8 @@ internal fun tillProblemText(context: Context, problem: TillProblem): String =
                     CounterError.FREE_LINE -> R.string.till_free_refused
                     CounterError.PFAND -> R.string.till_pfand_refused
                     CounterError.PAY_OUT -> R.string.till_pay_out_refused
+                    CounterError.NOT_OPEN -> R.string.till_not_open
+                    CounterError.CLOSED -> R.string.till_closed
                 }
             )
     }

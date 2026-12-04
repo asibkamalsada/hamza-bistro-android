@@ -81,6 +81,10 @@ private fun cashBookText(context: Context, reason: CashBookError): String =
             CashBookError.TOO_MUCH -> R.string.kb_error_too_much
             CashBookError.NO_NOTE -> R.string.kb_error_no_note
             CashBookError.COUNT_WAITS -> R.string.kb_error_count_waits
+            CashBookError.NOT_OPEN -> R.string.kb_error_not_open
+            CashBookError.CLOSED -> R.string.kb_error_closed
+            CashBookError.SALES_OPEN -> R.string.kb_error_sales_open
+            CashBookError.NOT_CLOSED -> R.string.kb_error_not_closed
         }
     )
 

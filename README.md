@@ -365,6 +365,13 @@ before it is discarded.
   own; nothing is changed afterwards. From `cash_book_add()` and
   `cash_up().drawer` (hamza-bistro-web `20261128130000_kassenbuch.sql`); the
   site's `/orders` has the same under the Kassensturz.
+  **Kasse öffnen / schließen** (hamza-bistro-web
+  `20261204100000_kasse_open_close.sql`): the float opens the till (what
+  the last close left is filled in, else 85 €); **Kasse schließen** counts
+  the drawer and sends all but 85 € (changeable) to the safe in one go;
+  **Wieder öffnen** for a customer after closing. The Kasse takes no real
+  sale before the float or after the close: its bar says so, and a refusal
+  names the Kassenbuch. The Z-closing still runs after midnight.
 - **Kassenausfall** — for afterwards, when the till (the shop's database)
   could not be reached. The app does not sell offline: a device on its own
   would be a till of its own. Staff try a phone hotspot first; if the till

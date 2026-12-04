@@ -46,7 +46,39 @@ data class CounterStatus(
     val open: Int = 0,
     /** Open from an earlier day: they stop the next real sale. */
     val stale: Int = 0,
-)
+    /** Opened and closed (20261204100000); null before. */
+    val till: TillDay? = null,
+) {
+    /** Why a real sale would be refused now, or null. */
+    val shut: TillShut?
+        get() = till?.shut
+}
+
+/** counter_status().till: whether the drawer is opened, or closed for the evening. */
+@Serializable
+data class TillDay(
+    val opened: Boolean = false,
+    @SerialName("require_open") val requireOpen: Boolean = false,
+    val closed: TillClosing? = null,
+) {
+    val shut: TillShut?
+        get() =
+            when {
+                !requireOpen -> null
+                closed != null -> TillShut.CLOSED
+                !opened -> TillShut.NOT_OPEN
+                else -> null
+            }
+}
+
+/** Why the till takes no real sale now. */
+enum class TillShut {
+    /** No float booked today. */
+    NOT_OPEN,
+
+    /** Closed for the evening. */
+    CLOSED,
+}
 
 /** What a basket comes to at the counter, the deal of the day taken off. */
 @Serializable
@@ -216,7 +248,13 @@ enum class CounterError(val code: String) {
     PFAND("HB520"),
 
     /** HB521: a sale of 0,00 € or less is paid out in cash, never by card. */
-    PAY_OUT("HB521");
+    PAY_OUT("HB521"),
+
+    /** HB546: the till is not opened today: the float first, in the Kassenbuch. */
+    NOT_OPEN("HB546"),
+
+    /** HB547: the till is closed for today: reopen it in the Kassenbuch. */
+    CLOSED("HB547");
 
     companion object {
         fun of(code: String?): CounterError? =
