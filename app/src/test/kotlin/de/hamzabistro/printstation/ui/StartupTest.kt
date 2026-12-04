@@ -55,7 +55,7 @@ class StartupTest {
                 HistoryViewModel(app),
                 IssuesViewModel(app),
                 MenuViewModel(app),
-                CashUpViewModel(app),
+                KassenbuchViewModel(app),
                 ReportViewModel(app),
                 TillViewModel(app),
             )
@@ -90,7 +90,7 @@ class StartupTest {
         val main = MainViewModel(app)
         compose.setContent { AppTheme { StaffApp(staff, main, MutableStateFlow(null), onFocused = {}) } }
         compose.waitForIdle()
-        for (label in listOf("Recent orders", "Cash-up", "Reports", "Menu", "Delivery hours", "Settings", "Orders")) {
+        for (label in listOf("Recent orders", "Cash book", "Reports", "Menu", "Delivery hours", "Settings", "Orders")) {
             openMenu()
             entry(label).performScrollTo().performClick()
             compose.waitForIdle()
@@ -160,10 +160,12 @@ class StartupTest {
                 }
             }
         }
-        for (entry in listOf("Orders", "Recent orders", "Complaints", "Cash-up", "Reports", "Menu", "Delivery hours", "Settings")) {
-            compose.onNodeWithText(entry).assertIsDisplayed()
+        // In three sections (#114); the Kassensturz is part of the Kassenbuch.
+        for (entry in listOf("Daily work", "Orders", "Recent orders", "Complaints", "Menu", "Cashing up", "Cash book", "Admin", "Reports", "Delivery hours", "Settings")) {
+            compose.onNodeWithText(entry).performScrollTo().assertIsDisplayed()
         }
-        compose.onNodeWithText("Hamza Bistro").assertIsDisplayed()
+        compose.onNodeWithText("Cash-up").assertDoesNotExist()
+        compose.onNodeWithText("Hamza Bistro").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("kitchen@example.com").assertIsDisplayed()
         compose.onNodeWithText("Tablet Küche", substring = true).assertIsDisplayed()
         compose.onNodeWithText("Version 9.9").assertIsDisplayed()

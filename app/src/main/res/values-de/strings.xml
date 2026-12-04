@@ -389,6 +389,9 @@
     <string name="bar_not_staff">Kein Personal-Konto – beim Inhaber melden</string>
     <string name="bar_offline">Offline seit %1$s</string>
     <string name="drawer_device">Gerät: %1$s</string>
+    <string name="drawer_section_daily">Tagesgeschäft</string>
+    <string name="drawer_section_money">Abrechnung</string>
+    <string name="drawer_section_admin">Verwaltung</string>
     <string name="problem_not_staff">Dieses Konto darf das nicht: Es steht nicht (mehr) auf der Personalliste.</string>
     <string name="address_failing_banner">Die Adressprüfung funktioniert gerade nicht richtig – Details in den Einstellungen.</string>
 
@@ -400,8 +403,7 @@
         <item quantity="other">Heute geliefert: %1$d Bestellungen · %2$s</item>
     </plurals>
 
-    <!-- Kassensturz (CashUpScreen.kt) -->
-    <string name="cash_up_title">Kassensturz</string>
+    <!-- Kassensturz (CashUpSections.kt, a section of the Kassenbuch) -->
     <!-- Die erste Zeile des geteilten Texts; %1$s ist der Tag. -->
     <string name="cash_up_share_title">Kassensturz %1$s</string>
     <string name="cash_up_share">Teilen</string>
@@ -420,6 +422,14 @@
     <string name="report_title">Auswertung</string>
     <!-- Kassen-Nachschau (hamza-bistro-web K7): the files a tax inspection is handed. -->
     <string name="kb_title">Kassenbuch</string>
+    <string name="kb_section_cash_up">Kassensturz – Fahrer und Karte</string>
+    <string name="kb_section_drawer">In der Lade</string>
+    <string name="kb_day_not_closed">An diesem Tag wurde die Kasse nicht von Hand geschlossen.</string>
+    <string name="kb_close_cash_up">Bar laut Kassensturz: %1$s. Was ein Fahrer noch bei sich hat, vor dem Zählen in die Lade.</string>
+    <string name="kb_outage_missing">Kassenausfall: Notbeleg Nr. %1$s noch nicht nacherfasst. Vorher lässt sich die Kasse nicht zählen.</string>
+    <string name="kb_outage_open">Zum Kassenausfall</string>
+    <string name="ka_to_kassenbuch">Alle Notbelege nacherfasst: weiter zum Kassenbuch</string>
+    <string name="till_to_kassenbuch">Kassenbuch</string>
     <string name="kb_intro">Was außer Verkäufen in die Kasse kommt oder sie verlässt. Jede Buchung wird wie ein Beleg signiert und lässt sich nicht ändern: ein Fehler wird beim nächsten Zählen ausgeglichen.</string>
     <string name="kb_opening">Anfangsbestand</string>
     <string name="kb_opening_missing">noch nicht gebucht</string>

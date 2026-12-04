@@ -411,9 +411,10 @@ private fun SlipFormCard(state: KassenausfallState, form: SlipForm, model: Kasse
     }
 }
 
+/** [onOpen] leads on to the Kassenbuch once every Notbeleg is entered: the count is next (#114). */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun KassenausfallScreen(navigation: @Composable () -> Unit) {
+fun KassenausfallScreen(navigation: @Composable () -> Unit, onOpen: (StaffScreen) -> Unit = {}) {
     val model: KassenausfallViewModel = viewModel()
     val state by model.state.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) { model.load() }
@@ -458,6 +459,12 @@ fun KassenausfallScreen(navigation: @Composable () -> Unit) {
                     else -> item(key = "report") { OutlinedButton(onClick = model::startReport) { Text(stringResource(R.string.ka_report)) } }
                 }
                 state.done?.let { done -> item(key = "done") { Text(done) } }
+                // Today's outage noted and every Notbeleg in: the Kassenbuch counts next.
+                if (outageForm == null && slipForm == null && state.missing.isEmpty() && outages.any { it.day == today }) {
+                    item(key = "to-kassenbuch") {
+                        Button(onClick = { onOpen(StaffScreen.KASSENBUCH) }) { Text(stringResource(R.string.ka_to_kassenbuch)) }
+                    }
+                }
             }
         }
     }

@@ -16,6 +16,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ApplicationProvider
 import de.hamzabistro.printstation.PrintStationApp
 import de.hamzabistro.printstation.core.BasketLine
@@ -209,7 +210,9 @@ class TillScreenTest {
                 }
             }
         }
-        compose.onNodeWithText("Cash-up").assertIsDisplayed()
+        compose.onNodeWithText("Cash book").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Till").assertDoesNotExist()
+        // What it enters are counter sales: no till, no Kassenausfall.
+        compose.onNodeWithText("Till outage").assertDoesNotExist()
     }
 }
