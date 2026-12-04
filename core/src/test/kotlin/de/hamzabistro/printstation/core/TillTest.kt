@@ -74,12 +74,22 @@ private class FakeTill : CounterBackend {
         sale(id).copy(pendingMethod = if (pending) "card" else null).also { sales[id] = it }
     }
 
-    override suspend fun pay(id: String, method: CounterPayment): CounterSale = call("pay $id ${method.wire}") {
-        val sale = sale(id)
-        if (sale.stateName == "paid" && sale.paymentMethod == method.wire) return@call sale
-        if (sale.stateName != "open") refuse(CounterError.ALREADY)
-        sale.copy(stateName = "paid", paymentMethod = method.wire, pendingMethod = null, orderId = "o-$id", receipt = receipts.first()).also { sales[id] = it }
-    }
+    override suspend fun pay(id: String, method: CounterPayment, cardTerminal: Int?, tip: Double?): CounterSale =
+        call("pay $id ${method.wire}" + (cardTerminal?.let { " on $it" } ?: "") + (tip?.let { " tip $it" } ?: "")) {
+            val sale = sale(id)
+            if (sale.stateName == "paid" && sale.paymentMethod == method.wire) return@call sale
+            if (sale.stateName != "open") refuse(CounterError.ALREADY)
+            sale.copy(
+                    stateName = "paid",
+                    paymentMethod = method.wire,
+                    cardTerminalId = cardTerminal,
+                    tip = tip ?: 0.0,
+                    pendingMethod = null,
+                    orderId = "o-$id",
+                    receipt = receipts.first(),
+                )
+                .also { sales[id] = it }
+        }
 
     override suspend fun abort(id: String): CounterSale = call("abort $id") {
         val sale = sale(id)
@@ -177,6 +187,24 @@ class TillTest {
         assertEquals(TillStep.DISHES, now.step)
         assertTrue(now.lines.isEmpty() && now.sale == null && !now.dineIn)
         assertEquals(listOf("open s-1", "pay s-1 cash"), fake.calls.filter { it.startsWith("open") || it.startsWith("pay") })
+    }
+
+    @Test
+    fun `Pfand back alone is paid out in cash, never by card`() = runTest {
+        till.refresh()
+        till.add(TillExtras.line(TillExtras.pfandBack(25)!!, "Pfand zurück", qty = 6))
+        assertEquals(-150, now.totalCents)
+        till.ringUp()
+        assertEquals(TillStep.PAY, now.step)
+        // The fake takes 0,50 off every basket.
+        assertTrue(now.sale!!.payOut)
+        till.chooseCard()
+        assertEquals(TillStep.PAY, now.step)
+        assertFalse(fake.calls.any { it.startsWith("card") })
+        till.chooseCash()
+        till.cashPaid()
+        assertEquals(TillStep.DONE, now.step)
+        assertEquals(CounterPayment.CASH, now.sale!!.payment)
     }
 
     @Test
@@ -308,6 +336,26 @@ class TillTest {
     }
 
     @Test
+    fun `a card is booked on the S-POS phone it went through`() = runTest {
+        rungUp()
+        till.chooseCard()
+        till.cardPaid(CardTerminal(2, "S-POS 2"))
+        assertEquals(TillStep.DONE, now.step)
+        assertEquals(2, now.sale!!.cardTerminalId)
+        assertEquals("pay s-1 card on 2", fake.calls.last())
+    }
+
+    @Test
+    fun `a card tip is booked with the card, on top of the bill`() = runTest {
+        rungUp()
+        till.chooseCard()
+        till.cardPaid(CardTerminal(2, "S-POS 2"), 1.5)
+        assertEquals(TillStep.DONE, now.step)
+        assertEquals(1.5, now.sale!!.tip)
+        assertEquals("pay s-1 card on 2 tip 1.5", fake.calls.last())
+    }
+
+    @Test
     fun `a declined card goes to cash, or ends without a sale`() = runTest {
         rungUp()
         till.chooseCard()
@@ -356,6 +404,8 @@ class TillTest {
         restarted.resume(found)
         assertEquals(TillStep.CARD, restarted.state.value.step, "the card may have gone through")
         assertTrue(restarted.state.value.open.isEmpty())
+        // Looked up in S-POS first (#111), then booked.
+        restarted.cardChecked()
         restarted.cardPaid()
         assertEquals(TillStep.DONE, restarted.state.value.step)
 
@@ -523,5 +573,59 @@ class TillTest {
         rungUp()
         till.awaitReceipt()
         assertEquals(0, fake.calls.count { it.startsWith("get") })
+    }
+
+    // ---------------------------------------------------------------------
+    // An interrupted card payment (#111, F5)
+    // ---------------------------------------------------------------------
+
+    @Test
+    fun `a card step found again after a restart says to look in S-POS first, one reached by hand does not`() = runTest {
+        rungUp()
+        till.chooseCard()
+        assertEquals(TillStep.CARD, now.step)
+        assertFalse(now.cardInterrupted, "reached by tapping Karte")
+
+        val restarted = Till(fake, newId = { "other" })
+        restarted.refresh()
+        restarted.resume(restarted.state.value.open.single())
+        assertEquals(TillStep.CARD, restarted.state.value.step)
+        assertTrue(restarted.state.value.cardInterrupted, "S-POS may have taken it, or not")
+
+        // Back to the choice and Karte again: now it is this device's own card step.
+        restarted.back()
+        assertFalse(restarted.state.value.cardInterrupted)
+        restarted.chooseCard()
+        assertFalse(restarted.state.value.cardInterrupted)
+    }
+
+    @Test
+    fun `an open sale with no card pending is resumed on the choice, not as interrupted`() = runTest {
+        rungUp()
+        val restarted = Till(fake, newId = { "other" })
+        restarted.refresh()
+        restarted.resume(restarted.state.value.open.single())
+        assertEquals(TillStep.PAY, restarted.state.value.step)
+        assertFalse(restarted.state.value.cardInterrupted)
+    }
+
+    @Test
+    fun `an interrupted card payment is neither booked nor declined until S-POS was looked at`() = runTest {
+        rungUp()
+        till.chooseCard()
+        val restarted = Till(fake, newId = { "other" })
+        restarted.refresh()
+        restarted.resume(restarted.state.value.open.single())
+        assertTrue(restarted.state.value.cardInterrupted)
+
+        restarted.cardPaid()
+        restarted.cardDeclined()
+        assertEquals(TillStep.CARD, restarted.state.value.step, "nothing happens before S-POS was looked at")
+        assertTrue(restarted.state.value.cardInterrupted)
+
+        restarted.cardChecked()
+        assertFalse(restarted.state.value.cardInterrupted)
+        restarted.cardPaid()
+        assertTrue(restarted.state.value.step != TillStep.CARD, "booked once looked at")
     }
 }

@@ -32,11 +32,20 @@ enum class StaffScreen {
     /** "Reklamationen": the customers' open problem reports, answered with a voucher or not. */
     ISSUES,
 
-    /** The Kassensturz: per driver, cash and card for a day. */
-    CASH_UP,
+    /**
+     * The Kassenbuch: float, Geldtransit, private money and the count, against the drawer (hamza-bistro-web K1);
+     * with the Kassensturz in it, per driver and per S-POS phone, for any day (#114).
+     */
+    KASSENBUCH,
+
+    /** The Kassenausfall: the outage note and the paper Notbelege, entered when the till is back (hamza-bistro-web K4). */
+    KASSENAUSFALL,
 
     /** The Auswertung: sales, best sellers, busy hours, times over a range of days. */
     REPORT,
+
+    /** "Kassen-Nachschau": the DSFinV-K export and the TSE's log for a tax inspection (hamza-bistro-web K7). */
+    NACHSCHAU,
 
     /** What is sold out, and what a dish is and costs: the site's /menu-admin. */
     MENU,
@@ -111,12 +120,15 @@ fun StaffApp(staff: StaffViewModel, main: MainViewModel, focus: StateFlow<String
                 StaffScreen.QUEUE -> QueueScreen(staff, focus, onFocused, onOpen = { screen = it }, navigation = navigation)
                 StaffScreen.HISTORY -> HistoryScreen(staff, navigation)
                 StaffScreen.ISSUES -> IssuesScreen(navigation)
-                StaffScreen.CASH_UP -> CashUpScreen(navigation)
+                StaffScreen.KASSENBUCH -> KassenbuchScreen(navigation, onOpen = { screen = it })
+                StaffScreen.KASSENAUSFALL -> KassenausfallScreen(navigation, onOpen = { screen = it })
                 StaffScreen.REPORT -> ReportScreen(navigation)
+                StaffScreen.NACHSCHAU -> NachschauScreen(navigation)
                 StaffScreen.MENU -> MenuScreen(navigation)
                 StaffScreen.HOURS -> HoursScreen(staff, navigation)
                 StaffScreen.SETTINGS -> SettingsScreen(staff, main, navigation)
-                StaffScreen.TILL -> TillScreen(onBack = back, navigation = navigation, leaving = leaving)
+                StaffScreen.TILL ->
+                    TillScreen(onBack = back, navigation = navigation, leaving = leaving, onKassenbuch = { leaving.leave { screen = StaffScreen.KASSENBUCH } })
                 StaffScreen.NEW_ORDER -> NewOrderScreen(onBack = back, navigation = navigation, leaving = leaving)
             }
             // Who is calling the shop's phone, over any screen. Not on a driver's phone: nobody takes an order there.

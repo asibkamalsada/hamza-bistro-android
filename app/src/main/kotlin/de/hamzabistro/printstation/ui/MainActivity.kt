@@ -2,7 +2,6 @@ package de.hamzabistro.printstation.ui
 
 import android.content.Intent
 import android.os.Bundle
-import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -31,9 +30,6 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        // A password is typed here, and customers' names and addresses are
-        // shown: no screenshots, no picture in the recent-apps list.
-        window.setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE)
         // Taps that arrive through another app's overlay are dropped, so an
         // overlay cannot trick somebody into accepting or switching off.
         window.decorView.filterTouchesWhenObscured = true

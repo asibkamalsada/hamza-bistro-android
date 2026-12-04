@@ -21,6 +21,12 @@ import de.hamzabistro.printstation.core.PhoneOrderException
 import de.hamzabistro.printstation.core.ReportRangeException
 import de.hamzabistro.printstation.core.SignedOutException
 import de.hamzabistro.printstation.core.SpecialDayError
+import de.hamzabistro.printstation.core.StornoError
+import de.hamzabistro.printstation.core.CashBookError
+import de.hamzabistro.printstation.core.CashBookException
+import de.hamzabistro.printstation.core.StornoException
+import de.hamzabistro.printstation.core.OutageError
+import de.hamzabistro.printstation.core.OutageException
 import de.hamzabistro.printstation.core.UnknownAllergenException
 import kotlinx.coroutines.CancellationException
 
@@ -44,6 +50,9 @@ fun failureText(context: Context, e: Exception): String =
         is ReportRangeException -> context.getString(R.string.report_range_invalid)
         is IssueActionException -> issueText(context, e.reason)
         is PhoneOrderException -> phoneOrderText(context, e)
+        is StornoException -> stornoText(context, e.reason)
+        is CashBookException -> cashBookText(context, e.reason)
+        is OutageException -> outageText(context, e.reason)
         else -> context.getString(R.string.problem_offline, e.message ?: e.javaClass.simpleName)
     }
 
@@ -60,6 +69,61 @@ suspend fun <T> attempt(context: Context, onFailure: (String) -> Unit, block: su
         onFailure(failureText(context, e))
         null
     }
+
+/** Why cash_book_add refused (hamza-bistro-web 20261128130000_kassenbuch). */
+private fun cashBookText(context: Context, reason: CashBookError): String =
+    context.getString(
+        when (reason) {
+            CashBookError.NOT_STAFF -> R.string.problem_not_staff
+            CashBookError.BAD_VALUE -> R.string.kb_error_amount
+            CashBookError.KEY_REUSED -> R.string.kb_error_key_reused
+            CashBookError.OPENING_TWICE -> R.string.kb_error_opening_twice
+            CashBookError.TOO_MUCH -> R.string.kb_error_too_much
+            CashBookError.NO_NOTE -> R.string.kb_error_no_note
+            CashBookError.COUNT_WAITS -> R.string.kb_error_count_waits
+            CashBookError.NOT_OPEN -> R.string.kb_error_not_open
+            CashBookError.CLOSED -> R.string.kb_error_closed
+            CashBookError.SALES_OPEN -> R.string.kb_error_sales_open
+            CashBookError.NOT_CLOSED -> R.string.kb_error_not_closed
+        }
+    )
+
+/** Why the Kassenausfall refused (hamza-bistro-web 20261128140000_kassenausfall). */
+private fun outageText(context: Context, reason: OutageError): String =
+    context.getString(
+        when (reason) {
+            OutageError.NOT_STAFF -> R.string.problem_not_staff
+            OutageError.BAD_NOTE -> R.string.ka_error_note
+            OutageError.CORRECTION -> R.string.ka_error_correction
+            OutageError.OVERLAP -> R.string.ka_error_overlap
+            OutageError.NOT_A_SLIP -> R.string.ka_error_slip
+            OutageError.TWICE -> R.string.ka_error_twice
+            OutageError.AMOUNT -> R.string.ka_error_amount
+            OutageError.KEY_REUSED -> R.string.ka_error_key_reused
+            OutageError.SIGNING_OFF -> R.string.ka_error_signing_off
+        }
+    )
+
+/** Why order_storno refused (hamza-bistro-web 20261127100000_storno). */
+private fun stornoText(context: Context, reason: StornoError): String =
+    context.getString(
+        when (reason) {
+            StornoError.NOT_STAFF -> R.string.problem_not_staff
+            StornoError.BAD_VALUE -> R.string.storno_error_bad_value
+            StornoError.KEY_REUSED -> R.string.storno_error_key_reused
+            StornoError.NO_REASON -> R.string.storno_error_no_reason
+            StornoError.NOT_DELIVERED -> R.string.storno_error_not_delivered
+            StornoError.ALREADY -> R.string.storno_error_already
+            StornoError.METHOD -> R.string.storno_error_method
+            StornoError.UNSIGNED -> R.string.storno_error_unsigned
+            StornoError.AFTER_PART -> R.string.part_storno_error_after
+            StornoError.LINE -> R.string.part_storno_error_line
+            StornoError.FEE -> R.string.part_storno_error_fee
+            StornoError.GOODWILL -> R.string.part_storno_error_goodwill
+            StornoError.NOTHING -> R.string.part_storno_error_nothing
+            StornoError.LINES_UNKNOWN -> R.string.part_storno_error_unknown
+        }
+    )
 
 /** Why staff_place_order refused a phone or walk-in order (#9). */
 private fun phoneOrderText(context: Context, e: PhoneOrderException): String =

@@ -667,7 +667,7 @@ private fun BasketLines(basket: Basket, list: LazyListState, modifier: Modifier)
     }
     FollowTheTap(lines, list)
     LazyColumn(modifier, state = list) {
-        itemsIndexed(lines, key = { _, line -> "${line.dish.id}:${line.options.joinToString(",") { it.id.toString() }}:${line.note.trim()}" }) { index, line ->
+        itemsIndexed(lines, key = { _, line -> "${line.dish.id}:${line.options.joinToString(",") { it.id.toString() }}:${line.note.trim()}:${line.extra}" }) { index, line ->
             if (index > 0) HorizontalDivider(Modifier.padding(horizontal = 12.dp), color = MaterialTheme.colorScheme.surfaceVariant)
             BasketRow(line, { basket.onQty(index, it) }, basket.onNote?.let { { note: String -> it(index, note) } })
         }
