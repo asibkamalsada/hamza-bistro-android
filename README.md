@@ -267,6 +267,23 @@ ask for the SMS permission until **Eingeschränkte Einstellungen zulassen**
 is tapped under the app's info (⋮). The setting says so when Android
 refuses.
 
+### Paid online
+
+With online payment on (`20261125100000_online_payment.sql`,
+hamza-bistro-web#82), Stripe only **holds** the money until "Geliefert" /
+"Abgeholt" takes it. The app never sees an order still being paid for; it
+shows up, rings and prints like any other once the money is held. Its card
+and its stop say **"ONLINE – nichts kassieren"**, without "Neuer Kunde", and
+it is handed over with the one button. A hold lost before the handover turns
+that into **"Online-Reservierung weggefallen – kassieren"** with "Bar" /
+"Karte" as usual; handed over as paid online in the moment it is lost,
+nothing is recorded and the screen says so
+([`Payment`](core/src/main/kotlin/de/hamzabistro/printstation/core/CashUp.kt)).
+A payment a person has to settle is a notice above the queue:
+"Online-Zahlung offen: #57". On a database without the migration, none of
+this shows. The column is looked for once per start of the app: restart it
+after the migration.
+
 ### Fahrer
 
 A second tab on the queue, and the one a phone opens on when "Fahrer-Handy"
@@ -276,7 +293,7 @@ is switched on in the settings
 
 - **Mitnehmen**: the deliveries still in the kitchen, by when they are due,
   each with its ring, street, the note for the door and what to collect (or
-  "BEZAHLT"). Tick several, then **Mitnehmen (3)**: each goes "Unterwegs" as
+  "ONLINE – nichts kassieren"). Tick several, then **Mitnehmen (3)**: each goes "Unterwegs" as
   its own step, with its own undo window, and only from where this device
   saw it — one another device moved meanwhile is refused alone and shows as
   it is now, the others go through. Packed bags ("Fertig",
@@ -303,12 +320,21 @@ shown, **Bestellungen** on top leads back to the queue, and Android's back
 does too. An order half typed ("Neue Bestellung") asks
 before it is discarded.
 
+The drawer has three sections, the same on every device and for every
+account (#114), each in the order of how often it is opened:
+**Tagesgeschäft** — Bestellungen, Kasse, Letzte Bestellungen,
+Reklamationen, Speisekarte (sold out is marked during the rush);
+**Abrechnung** — Kassenbuch (with the Kassensturz in it), Kassenausfall;
+**Verwaltung** — Auswertung, Kassen-Nachschau, Lieferzeiten, Einstellungen.
+Each entry has an icon of its own.
+
 - **Letzte Bestellungen** — the last 50 orders whatever became of them,
   and what today's delivered orders came to, for the call about yesterday's
   order and for cashing up. Read when opened, not polled; the cards are for
   reading (the phone number and the route still open). A delivered order
   that was delayed says so: "fällig 18:45 · verschoben +10 Min."; a
-  delivered one says how it was paid: "Bezahlt: Bar / Karte / unbekannt".
+  delivered one says how it was paid: "Bezahlt: Bar / Karte / Online /
+  unbekannt".
 - **Kasse** — a sale at the counter: tap the dishes, *Mitnehmen* or *Hier
   essen*, **Kassieren**, then *Bar* (what was given, the change) or *Karte*
   (the amount for the card app; booked only with "Karte bezahlt"), then the
@@ -320,6 +346,22 @@ before it is discarded.
   is found again on any device, after a restart too. Not in the drawer on a
   database without the till (`20261123100000_counter_sales` in
   hamza-bistro-web); training only while the server's signing is off.
+  Beside where it is eaten: **Freier Betrag** (a text, up to 20 € for the
+  line, 7 % for food or 19 %) and **Pfand zurück** (bottles counted, 0,25 €
+  or 0,15/0,08 € Mehrweg), each a line of the basket
+  (`20261128210000_counter_free_lines`, core `TillExtras`). A sale of only
+  Pfand back comes to less than zero: one button, *Bar ausgezahlt*, no card.
+  In the same menu, **Rabatt** (a reason and a whole 1 to 100 % or an amount
+  off the food and drinks, never the Pfand), one per sale, always the
+  basket's last line and worked out again on every tap so the sum shown is
+  the till's (`20261205100000_counter_discounts`, core `TillExtras.settle`);
+  any staff account, no roles. The database splits it pro rata over 7 % and
+  19 % and books it in the closing as `GV_TYP` `Rabatt`, `GV_NAME` "Rabatt".
+  A sale of 0,00 € (a 100 % Rabatt) is closed with one button, no card.
+  **Personalessen** (the goods for 0,00 €, `GV_NAME` "Personalessen") is
+  built but **not offered**: staff do not eat here and the owner's own meals
+  go by the Pauschbeträge (the owner, 04.12.2026). Switching
+  `TillExtras.STAFF_MEAL_OFFERED` on brings back its menu entry.
   Under *Alle* the twelve dishes that sell most stand on top, the rest
   below a line in the card's order; in its category every dish stays where
   it always is. What sells most is worked out on the device once a day from
@@ -327,21 +369,81 @@ before it is discarded.
   orders a dish was in, where the same day of the week counts four times,
   the counter three times, and an order half as much after four weeks.
   Today's orders wait until tomorrow, so no tile moves during the day.
-- **Kassensturz** — for today or a day picked: per driver (account and
-  device name), how many orders, cash, card and unknown, with the order
-  numbers behind each sum a tap away, and **Teilen** as plain text through
-  the share sheet. "Bar" or "Karte" taken back within the undo window
-  records nothing; after it, a correction is made in the Supabase
-  dashboard only.
+- **Kassenbuch** — the money of a day, today or a day picked (‹ date ›),
+  in the evening's order (#114): a Notbeleg of a Kassenausfall still to be
+  entered (the count is refused until then, with the way there); the till,
+  opened, to close or closed; the **Kassensturz** — per driver (account and
+  device name) how many orders, cash, card and unknown, with the order
+  numbers behind each sum a tap away, and each S-POS phone's card money
+  with its Tagesabgleich; then the drawer and its entries. **Teilen** sends
+  the Kassensturz as plain text through the share sheet, with the close
+  below it when there is one. A past day is read only. "Bar" or "Karte"
+  taken back within the undo window records nothing; after it, a
+  correction is made in the Supabase dashboard only.
+  The drawer: what the till expects in it today (float, cash
+  takings after the card tips paid out, Geldtransit, private money, the
+  differences counted) and the next entry: **Anfangsbestand zählen** (85 €
+  filled in), **Kasse zählen**, **In den Tresor / zur Bank**, **Aus dem
+  Tresor / von der Bank**, **Privatentnahme**, **Privateinlage** (with what
+  for). Each entry that moves money is signed by the TSE as a Beleg of its
+  own; nothing is changed afterwards. From `cash_book_add()` and
+  `cash_up().drawer` (hamza-bistro-web `20261128130000_kassenbuch.sql`); the
+  site's `/orders` has the same under the Kassensturz. The close form says
+  what the Kassensturz counts in cash, so a driver still holding some hands
+  it in before the count.
+  **Kasse öffnen / schließen** (hamza-bistro-web
+  `20261204100000_kasse_open_close.sql`): the float opens the till (what
+  the last close left is filled in, else 85 €); **Kasse schließen** counts
+  the drawer and sends all but 85 € (changeable) to the safe in one go;
+  **Wieder öffnen** for a customer after closing. The Kasse takes no real
+  sale before the float or after the close: its bar says so, with a
+  **Kassenbuch** button beside it, and a refusal names the Kassenbuch. The
+  Z-closing still runs after midnight.
+- **Kassenausfall** — for afterwards, when the till (the shop's database)
+  could not be reached. The app does not sell offline: a device on its own
+  would be a till of its own. Staff try a phone hotspot first; if the till
+  still cannot be reached they write numbered paper Notbelege and an
+  outage note (the site's Verfahrensdokumentation 2.8). When it is back —
+  the same day, before the count, by any staff account — **Ausfall melden**
+  takes the note (from, to, why, Notbelege first to last, the void ones,
+  what was tried), and **Notbeleg nacherfassen** each paper receipt: its
+  number, the time on the paper, the dishes, the amount on the paper (the
+  till must price it the same), Bar or Karte (and the S-POS phone). It is
+  booked as a counter sale at that time, marked with the Notbeleg, and
+  signed now; the closing says "Kassenausfall … Notbeleg Nr. n nacherfasst"
+  in TSE_TA_FEHLER. The count is refused while a Notbeleg is missing. From
+  `till_outage_report()`, `counter_sale_late()`, `till_outages()`
+  (hamza-bistro-web `20261128140000_kassenausfall.sql`); the site's
+  `/orders` has the same above the Kassenbuch. Once today's Notbelege are
+  all in, a button leads on to the Kassenbuch, where the count is next.
 - **Auswertung** — this week, last week, this month, last month or a
   range picked (at most 366 Leipzig days): Umsatz, Bestellungen,
   Ø Warenkorb and Verspätet % on top; per day, Lieferung vs Abholung, the
   rings, the best sellers (top 10, all a tap away, by Menge or Umsatz), the
   busy hours as a weekday × hour grid, median and p90 of each step's time,
   cancellations by who and why, discounts and payments. **Teilen** sends
-  the summary as text; **CSV** sends the days, the best sellers and the
-  rings as three files for German Excel (`;`, decimal comma). Counts and
-  sums only, from `staff_report()`.
+  the summary as text; **CSV** sends the days, the best sellers, the
+  rings and the months as four files for German Excel (`;`, decimal
+  comma). Counts and sums only, from `staff_report()`.
+  Under the four big numbers, from `staff_growth()` (hamza-bistro-web
+  `20261128180000_growth_report.sql`): **Fortschritt**, the range beside
+  the one before it (the same days a month earlier for a month, else as
+  many whole weeks earlier as it is long); **Kunden**, new customers and
+  their share, sign-ups, registered customers, who has ever ordered and
+  who came back within 30 days; and **Monat für Monat**, the last twelve
+  months as bars by Umsatz, Bestellungen, Neukunden or Registriert. For
+  charts outside the app see "Growth figures" in hamza-bistro-web.
+- **Kassen-Nachschau** — what an unannounced tax inspection asks for, for
+  a range of days (last month to start with): **Export für diese Tage
+  anfordern** asks the till for one DSFinV-K ZIP of the closed days
+  (`tse_dsfinvk_export()`) and shows it being made until it is ready; the
+  daily closings' ZIPs and the TSE's TAR files of the range are listed
+  with size and SHA-256. **Herunterladen** (or **Alle herunterladen**)
+  fetches them into Downloads/Kassen-Nachschau through the system's
+  download manager, each by a link Storage signs for one minute. From
+  `tse_nachschau()` (hamza-bistro-web
+  `20261127190000_kassen_nachschau.sql`); the site's `/orders/nachschau`
+  does the same.
 - **Speisekarte** — the whole menu, in five tabs. What is sold out, as on
   `/menu-admin`: a dish; a single choice, which goes off in every dish that
   offers it; an ingredient, which takes everything made of it off at once
@@ -580,7 +682,7 @@ the app logs it.
 - [`core/`](core) — plain Kotlin, tested on the JVM: Supabase Auth
   (`SupabaseAuth`, `SessionManager`), the queue (`StaffOrder`,
   `StaffQueue`, `Eta`, `SupabaseStaffBackend`, `OrderQueue`), the history
-  and takings (`History`), the Kassensturz (`CashUp`), the Auswertung (`Report`), opening and closing the shop, closures and the
+  and takings (`History`), the Kassensturz (`CashUp`), the Auswertung (`Report`, `Growth`), the Kassen-Nachschau (`Nachschau`), the Kassenbuch (`Kassenbuch`), the Kassenausfall (`Kassenausfall`), opening and closing the shop, closures and the
   week (`ShopHours`, `SupabaseShopBackend`), the menu, choices and
   ingredients and editing them (`Menu`, `MenuEditing`, `Allergens`, `DrinkVolume`, `PhotoCrop`),
   phone and walk-in orders (`PhoneOrder`), what the Kasse shows first (`Bestsellers`), the caller's number and the
@@ -624,8 +726,8 @@ pockets, so it gives away as little as it can:
   user or a profile added.
 - **What shows where.** A lock screen and a notification show the order
   number, what to cook and the total — never a name, phone number or
-  address. The app's screens cannot be screenshotted or shown in the
-  recent-apps picture, and ignore taps through other apps' overlays.
+  address. The app's screens may be screenshotted (the team asked for
+  it), and ignore taps through other apps' overlays.
 - **Least surface.** Nothing is exported but the launcher; the boot
   receiver and the "Stumm" receiver hear only the system and the app's own
   notification. Releases are minified with debug logging stripped, and

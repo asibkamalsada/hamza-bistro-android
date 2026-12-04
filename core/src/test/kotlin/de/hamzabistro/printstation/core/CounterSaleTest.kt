@@ -182,6 +182,37 @@ class CounterSaleTest {
     }
 
     @Test
+    fun `the status says whether the till is opened or closed for the evening`() = runBlocking<Unit> {
+        test.token("access-1", "refresh-1")
+        test.reply(200, """{"enabled":true,"open":0,"stale":0,"till":{"opened":false,"require_open":true,"closed":null,"carry":85.0,"unclosed":null}}""")
+        test.reply(
+            200,
+            """{"enabled":true,"open":0,"stale":0,"till":{"opened":true,"require_open":true,""" +
+                """"closed":{"id":"k","at":"2026-12-04T21:30:00Z","by":"tresen","on":"Tablet","counted":412.3,""" +
+                """"expected":411.3,"difference":1,"to_safe":327.3,"left":85},"carry":null,"unclosed":null}}""",
+        )
+        test.reply(200, """{"enabled":true,"open":0,"stale":0,"till":{"opened":false,"require_open":false,"closed":null}}""")
+        val notOpen = backend.status()!!
+        assertEquals(TillShut.NOT_OPEN, notOpen.shut)
+        assertEquals(85.0, notOpen.till!!.carry)
+        assertTrue(notOpen.till.canOpen)
+        assertFalse(notOpen.till.afterUnclosed)
+        val closed = backend.status()!!
+        assertEquals(TillShut.CLOSED, closed.shut)
+        assertFalse(closed.till!!.canOpen)
+        assertEquals(327.3, closed.till.closed!!.toSafe)
+        assertNull(backend.status()!!.shut)
+        assertNull(CounterStatus(true, 0, 0).shut)
+        assertNull(TillDay(opened = true, requireOpen = true).shut)
+    }
+
+    @Test
+    fun `the till refuses a sale before the float and after the close`() {
+        assertEquals(CounterError.NOT_OPEN, CounterError.of("HB546"))
+        assertEquals(CounterError.CLOSED, CounterError.of("HB547"))
+    }
+
+    @Test
     fun `a database without the till has none, and says so when asked for a sale`() = runBlocking<Unit> {
         test.token("access-1", "refresh-1")
         test.reply(404, """{"code":"PGRST202","message":"Could not find the function"}""")

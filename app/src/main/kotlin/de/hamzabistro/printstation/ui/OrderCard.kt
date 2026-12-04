@@ -26,6 +26,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -48,6 +49,8 @@ import androidx.compose.ui.unit.dp
 import de.hamzabistro.printstation.R
 import de.hamzabistro.printstation.core.AutoDecline
 import de.hamzabistro.printstation.core.CancelReason
+import de.hamzabistro.printstation.core.CardChoice
+import de.hamzabistro.printstation.core.CardTerminal
 import de.hamzabistro.printstation.core.DeclineUrgency
 import de.hamzabistro.printstation.core.Eta
 import de.hamzabistro.printstation.core.NoShows
@@ -57,6 +60,7 @@ import de.hamzabistro.printstation.core.OrderSource
 import de.hamzabistro.printstation.core.OrderStatus
 import de.hamzabistro.printstation.core.OrderStep
 import de.hamzabistro.printstation.core.PackedUrgency
+import de.hamzabistro.printstation.core.OnlineNotice
 import de.hamzabistro.printstation.core.Payment
 import de.hamzabistro.printstation.core.PaymentMethod
 import de.hamzabistro.printstation.core.StaffOrder
@@ -64,7 +68,12 @@ import de.hamzabistro.printstation.core.StaffQueue
 import de.hamzabistro.printstation.queue.Pending
 import de.hamzabistro.printstation.station.DevicePrefs
 import java.time.Duration
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import java.time.Instant
+
+/** No S-POS phones: what an [OrderActions] without them offers. */
+private val NO_CARD_CHOICE: StateFlow<CardChoice> = MutableStateFlow(CardChoice.NoList)
 
 /** What a card's buttons do. */
 interface OrderActions {
@@ -76,6 +85,20 @@ interface OrderActions {
 
     /** "Bar" or "Karte": delivered or collected, and how it was paid. */
     fun deliver(order: StaffOrder, payment: PaymentMethod)
+
+    /**
+     * What "Karte" does on this device: the S-POS phones in use and its
+     * usual one (hamza-bistro-web 20261128100000). None by default: "Karte"
+     * then names no phone, as before.
+     */
+    val cardChoice: StateFlow<CardChoice>
+        get() = NO_CARD_CHOICE
+
+    /**
+     * "Karte" on [terminal], the S-POS phone it went through (null: none
+     * named), with [tip] on top of the bill when there is one.
+     */
+    fun deliverByCard(order: StaffOrder, terminal: CardTerminal?, tip: Double? = null) = deliver(order, PaymentMethod.CARD)
 
     fun cancel(order: StaffOrder, reason: CancelReason?)
 
@@ -389,7 +412,9 @@ fun OrderCard(
 
             Text(
                 buildString {
-                    append(stringResource(R.string.collect, Format.euro(order.total)))
+                    // "Kassieren" only where somebody has to: not beside "ONLINE – nichts kassieren".
+                    val amount = if (order.paymentMethod == PaymentMethod.ONLINE) R.string.alarm_total else R.string.collect
+                    append(stringResource(amount, Format.euro(order.total)))
                     if (order.fees > 0) append(" (").append(stringResource(R.string.fee_label, Format.euro(order.fees))).append(")")
                     if (order.depositTotal > 0) {
                         append(" (").append(stringResource(R.string.deposit_label, Format.euro(order.depositTotal))).append(")")
@@ -406,6 +431,8 @@ fun OrderCard(
                 },
                 style = MaterialTheme.typography.titleSmall,
             )
+
+            OnlineLine(order)
 
             if (!compact) Contact(order, actions)
 
@@ -445,6 +472,30 @@ internal fun Note(label: String, text: String, color: Color) {
         Text(label, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
         Text(text, style = MaterialTheme.typography.bodyLarge)
     }
+}
+
+/**
+ * "ONLINE – nichts kassieren" while Stripe holds the money, "kassieren" once
+ * that hold was lost (hamza-bistro-web#82): on every open order, large, for
+ * whoever stands at the door. Nothing on one paid at the door as ever.
+ */
+@Composable
+internal fun OnlineLine(order: StaffOrder) {
+    val notice = Payment.online(order) ?: return
+    val lost = notice == OnlineNotice.LOST
+    Text(
+        stringResource(if (lost) R.string.online_lost else R.string.online_held),
+        style = MaterialTheme.typography.titleMedium,
+        fontWeight = FontWeight.Bold,
+        color = if (lost) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onPrimaryContainer,
+        modifier =
+            Modifier.fillMaxWidth()
+                .background(
+                    if (lost) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.primaryContainer,
+                    RoundedCornerShape(8.dp),
+                )
+                .padding(10.dp),
+    )
 }
 
 /**
@@ -488,7 +539,7 @@ private fun Contact(order: StaffOrder, actions: OrderActions) {
                 }
             }
         }
-        // Nothing is paid online: the call is the only check that somebody wants the food.
+        // The call is the only check that somebody wants the food — unless its money is held online.
         if (order.newCustomer && order.status == OrderStatus.NEW) {
             Text(stringResource(R.string.new_customer), color = toneColor(Tone.SOON), fontWeight = FontWeight.SemiBold)
         }
@@ -626,9 +677,15 @@ private fun Actions(
                         stringResource(if (order.pickup) R.string.step_collected_paid else R.string.step_delivered_paid),
                         style = MaterialTheme.typography.labelLarge,
                     )
+                    // "Karte" names the S-POS phone: one tap on this device's usual one.
+                    val cardChoice by actions.cardChoice.collectAsState()
                     for (method in PaymentMethod.DOOR) {
-                        Button(onClick = { actions.deliver(order, method) }, modifier = Modifier.weight(1f)) {
-                            Text(paymentLabel(context, method))
+                        if (method == PaymentMethod.CARD) {
+                            CardButton(cardChoice, order.total, Modifier.weight(1f)) { terminal, tip -> actions.deliverByCard(order, terminal, tip) }
+                        } else {
+                            Button(onClick = { actions.deliver(order, method) }, modifier = Modifier.weight(1f)) {
+                                Text(paymentLabel(context, method))
+                            }
                         }
                     }
                 }

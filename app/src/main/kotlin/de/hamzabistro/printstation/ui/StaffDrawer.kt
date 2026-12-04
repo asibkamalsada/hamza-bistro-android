@@ -55,7 +55,7 @@ data class DrawerHeader(
  * screen shown marked in it ([current]).
  * The same modal drawer on a tablet as on a phone: the queue's three columns
  * keep the whole width, and the screens behind it are rarely needed while
- * orders come in. "Kasse" only on a database that has a till, with the
+ * orders come in. In three sections, the same for every account (#114). "Kasse" only on a database that has a till, with the
  * sales left open on it; "Reklamationen" only on a database that has them, with
  * the number open on it — and on ☰ too ([MenuButton]).
  */
@@ -78,24 +78,33 @@ fun StaffDrawer(
                 Column(Modifier.verticalScroll(rememberScrollState()).padding(vertical = 12.dp)) {
                     Header(header, onInstall)
                     HorizontalDivider(Modifier.padding(horizontal = 28.dp, vertical = 8.dp))
-                    for (entry in drawerEntries(issues, till)) {
-                        val count =
-                            when (entry.screen) {
-                                StaffScreen.ISSUES -> issues.count
-                                StaffScreen.TILL -> till.open.size
-                                else -> 0
-                            }
-                        NavigationDrawerItem(
-                            icon = { Icon(painterResource(entry.icon), contentDescription = null) },
-                            label = { Text(stringResource(entry.label)) },
-                            badge = { if (count > 0) CountBadge { Text(count.toString()) } },
-                            selected = entry.screen == current,
-                            onClick = {
-                                scope.launch { drawer.close() }
-                                onOpen(entry.screen)
-                            },
-                            modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding),
+                    for ((index, section) in drawerSections(issues, till).withIndex()) {
+                        if (index > 0) HorizontalDivider(Modifier.padding(horizontal = 28.dp, vertical = 8.dp))
+                        Text(
+                            stringResource(section.label),
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = 28.dp, vertical = 8.dp),
                         )
+                        for (entry in section.entries) {
+                            val count =
+                                when (entry.screen) {
+                                    StaffScreen.ISSUES -> issues.count
+                                    StaffScreen.TILL -> till.open.size
+                                    else -> 0
+                                }
+                            NavigationDrawerItem(
+                                icon = { Icon(painterResource(entry.icon), contentDescription = null) },
+                                label = { Text(stringResource(entry.label)) },
+                                badge = { if (count > 0) CountBadge { Text(count.toString()) } },
+                                selected = entry.screen == current,
+                                onClick = {
+                                    scope.launch { drawer.close() }
+                                    onOpen(entry.screen)
+                                },
+                                modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding),
+                            )
+                        }
                     }
                 }
             }
@@ -146,16 +155,42 @@ private fun Header(header: DrawerHeader, onInstall: (AppRelease) -> Unit) {
 
 private class DrawerEntry(val screen: StaffScreen, @StringRes val label: Int, @DrawableRes val icon: Int)
 
-private fun drawerEntries(issues: IssuesState, till: TillState): List<DrawerEntry> =
-    listOfNotNull(
-        DrawerEntry(StaffScreen.QUEUE, R.string.queue_title, R.drawable.ic_orders),
-        // Only on a database that has a till.
-        DrawerEntry(StaffScreen.TILL, R.string.till_title, R.drawable.ic_till).takeIf { till.available == true },
-        DrawerEntry(StaffScreen.HISTORY, R.string.history_title, R.drawable.ic_history),
-        DrawerEntry(StaffScreen.ISSUES, R.string.issues_title, R.drawable.ic_issues).takeIf { issues.available == true },
-        DrawerEntry(StaffScreen.CASH_UP, R.string.cash_up_title, R.drawable.ic_cash_up),
-        DrawerEntry(StaffScreen.REPORT, R.string.report_title, R.drawable.ic_report),
-        DrawerEntry(StaffScreen.MENU, R.string.menu_title, R.drawable.ic_menu_card),
-        DrawerEntry(StaffScreen.HOURS, R.string.hours_title, R.drawable.ic_hours),
-        DrawerEntry(StaffScreen.SETTINGS, R.string.settings, R.drawable.ic_settings),
+private class DrawerSection(@StringRes val label: Int, val entries: List<DrawerEntry>)
+
+/**
+ * Three sections, each in the order of how often it is opened (#114):
+ * what the rush needs (Speisekarte too, for what is sold out), the money at
+ * the end of the day, and what is set or fetched once in a while.
+ */
+private fun drawerSections(issues: IssuesState, till: TillState): List<DrawerSection> =
+    listOf(
+        DrawerSection(
+            R.string.drawer_section_daily,
+            listOfNotNull(
+                DrawerEntry(StaffScreen.QUEUE, R.string.queue_title, R.drawable.ic_orders),
+                // Only on a database that has a till.
+                DrawerEntry(StaffScreen.TILL, R.string.till_title, R.drawable.ic_till).takeIf { till.available == true },
+                DrawerEntry(StaffScreen.HISTORY, R.string.history_title, R.drawable.ic_history),
+                DrawerEntry(StaffScreen.ISSUES, R.string.issues_title, R.drawable.ic_issues).takeIf { issues.available == true },
+                DrawerEntry(StaffScreen.MENU, R.string.menu_title, R.drawable.ic_menu_card),
+            ),
+        ),
+        DrawerSection(
+            R.string.drawer_section_money,
+            listOfNotNull(
+                // The Kassensturz is a section of it.
+                DrawerEntry(StaffScreen.KASSENBUCH, R.string.kb_title, R.drawable.ic_cash_book),
+                // Only on a database that has a till: what it enters are counter sales.
+                DrawerEntry(StaffScreen.KASSENAUSFALL, R.string.ka_title, R.drawable.ic_outage).takeIf { till.available == true },
+            ),
+        ),
+        DrawerSection(
+            R.string.drawer_section_admin,
+            listOf(
+                DrawerEntry(StaffScreen.REPORT, R.string.report_title, R.drawable.ic_report),
+                DrawerEntry(StaffScreen.NACHSCHAU, R.string.nachschau_title, R.drawable.ic_archive),
+                DrawerEntry(StaffScreen.HOURS, R.string.hours_title, R.drawable.ic_hours),
+                DrawerEntry(StaffScreen.SETTINGS, R.string.settings, R.drawable.ic_settings),
+            ),
+        ),
     )
