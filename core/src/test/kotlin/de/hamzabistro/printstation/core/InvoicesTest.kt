@@ -149,10 +149,10 @@ class InvoicesTest {
     fun `the till's refusals come back as reasons`() = runBlocking<Unit> {
         test.token("access-1", "refresh-1")
         for ((code, reason) in listOf(
-            "HB570" to InvoiceError.TEXT,
-            "HB571" to InvoiceError.ADDRESS,
-            "HB572" to InvoiceError.NOT_DELIVERED,
-            "HB573" to InvoiceError.ALREADY,
+            "HB556" to InvoiceError.TEXT,
+            "HB557" to InvoiceError.ADDRESS,
+            "HB558" to InvoiceError.NOT_DELIVERED,
+            "HB559" to InvoiceError.ALREADY,
         )) {
             test.reply(400, """{"code":"$code","message":"refused"}""")
             assertEquals(reason, assertFailsWith<InvoiceException> { backend.issue("o-1", "Firma", "") }.reason)

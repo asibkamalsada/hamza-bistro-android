@@ -68,17 +68,17 @@ enum class InvoiceError(val code: String) {
     /** 42501: staff only. */
     NOT_STAFF("42501"),
 
-    /** HB570: no name, a name over 80 characters, an address over 200 or 4 lines, control characters. */
-    TEXT("HB570"),
+    /** HB556: no name, a name over 80 characters, an address over 200 or 4 lines, control characters. */
+    TEXT("HB556"),
 
-    /** HB571: above 250 € the address is needed. */
-    ADDRESS("HB571"),
+    /** HB557: above 250 € the address is needed. */
+    ADDRESS("HB557"),
 
-    /** HB572: the order is not handed over, or was taken back. */
-    NOT_DELIVERED("HB572"),
+    /** HB558: the order is not handed over, or was taken back. */
+    NOT_DELIVERED("HB558"),
 
-    /** HB573: the order has an invoice already, to someone else. */
-    ALREADY("HB573");
+    /** HB559: the order has an invoice already, to someone else. */
+    ALREADY("HB559");
 
     companion object {
         fun of(code: String?): InvoiceError? = entries.firstOrNull { it.code == code }
