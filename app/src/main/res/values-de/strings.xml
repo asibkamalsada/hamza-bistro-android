@@ -1285,14 +1285,9 @@
     <!-- #112: die Kasse an der Kasse öffnen. %s ist der Anfangsbestand, „85,00 €“. -->
     <string name="till_open_till_text">Die Kasse ist heute nicht geöffnet. Anfangsbestand: %s. Ein anderer Betrag: im Kassenbuch.</string>
     <string name="till_open_till">Kasse öffnen · %s</string>
-    <!-- #112: der Morgen nach einem Tag, den niemand geschlossen hat. %1$s ist der Tag, „03.12.“, %2$s womit er endete. -->
-    <string name="till_open_carry_text">Die Kasse vom %1$s wurde nicht geschlossen. Laut Kasse sind %2$s in der Schublade: der Anfangsbestand.</string>
-    <string name="till_open_carry_wait">Die Kasse vom %s wurde nicht geschlossen. Lese, was in der Schublade ist …</string>
-    <string name="till_count_first">Gezählt? Betrag eingeben</string>
-    <string name="till_count_title">Kasse zählen</string>
-    <string name="till_count_intro">Das ganze Bargeld in der Kasse zählen. Es ist der heutige Anfangsbestand; was in den Tresor geht, wird als Geldtransit gebucht.</string>
-    <string name="till_count_left">%s bleiben als Anfangsbestand in der Kasse</string>
-    <string name="till_count_book">Buchen und Kasse öffnen</string>
+    <!-- #112: der Morgen nach einem Tag, den niemand geschlossen hat. %1$s ist der Tag, „03.12.“, %2$s was in den Tresor ging, %3$s der Anfangsbestand. -->
+    <string name="till_open_carry_text">Die Kasse vom %1$s wurde nicht geschlossen. Laut Kasse gingen abends %2$s in den Tresor; %3$s bleiben als Anfangsbestand.</string>
+    <string name="till_open_carry_wait">Die Kasse vom %s wurde nicht geschlossen. Lese, womit der Tag endete …</string>
     <string name="till_one_less">%1$s: eins weniger</string>
     <string name="till_one_more">%1$s: eins mehr</string>
     <string name="till_clear_title">Alle Gerichte löschen?</string>

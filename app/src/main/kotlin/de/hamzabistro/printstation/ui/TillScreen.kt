@@ -45,6 +45,7 @@ import de.hamzabistro.printstation.core.CounterError
 import de.hamzabistro.printstation.core.CounterSale
 import de.hamzabistro.printstation.core.CounterSales
 import de.hamzabistro.printstation.core.Kassenbuch
+import de.hamzabistro.printstation.core.MorningOpen
 import de.hamzabistro.printstation.core.NeedsServerUpdateException
 import de.hamzabistro.printstation.core.OrderMenu
 import de.hamzabistro.printstation.core.PrinterException
@@ -85,13 +86,16 @@ data class TillView(
     val openError: String? = null,
     /**
      * After a day nobody closed: that day (YYYY-MM-DD) and what it ended with
-     * by the till's reckoning, the float the one tap carries over (#112).
+     * by the till's reckoning, which the one tap carries over (#112); the
+     * amount null when it could not be read.
      */
-    val carryOver: Pair<String, Double>? = null,
+    val carryOver: Pair<String, Double?>? = null,
 ) {
     /** What "Kasse öffnen" books in one tap now, or null while it is not known. */
-    fun oneTapFloat(till: TillDay?): Double? =
-        Kassenbuch.oneTapFloat(till, carryOver?.takeIf { it.first == till?.unclosed }?.second)
+    fun morningOpen(till: TillDay?): MorningOpen? {
+        val read = carryOver?.takeIf { it.first == till?.unclosed }
+        return Kassenbuch.morningOpen(till, read?.second, carriedRead = read != null)
+    }
 }
 
 /** What the Kasse's screen can be asked to do: [TillViewModel] does it, a drawing in a test only notes it. */
@@ -158,12 +162,6 @@ interface TillActions {
     /** "Kasse öffnen" (#112): books the suggested float as today's Anfangsbestand. */
     fun openTill() {}
 
-    /**
-     * The morning after a day nobody closed (#112): the drawer [counted], as
-     * today's Anfangsbestand, and [toSafe] of it to the safe as Geldtransit.
-     */
-    fun countAndOpen(counted: Double, toSafe: Double) {}
-
     /** Reads what [day], a day nobody closed, ended with: [TillView.carryOver]. */
     fun loadCarryOver(day: String) {}
 }
@@ -222,11 +220,12 @@ class TillViewModel(application: Application) : AndroidViewModel(application), T
     override fun openTill() {
         val day = state.value.status?.till ?: return
         if (!day.canOpen) return
-        book(_view.value.oneTapFloat(day) ?: return, 0.0)
+        val open = _view.value.morningOpen(day) ?: return
+        book(open.opening, open.toSafe)
     }
 
     override fun loadCarryOver(day: String) {
-        if (_view.value.carryOver?.first == day) return
+        if (_view.value.carryOver?.let { it.first == day && it.second != null } == true) return
         val date = runCatching { LocalDate.parse(day) }.getOrNull() ?: return
         viewModelScope.launch {
             val expected =
@@ -235,24 +234,18 @@ class TillViewModel(application: Application) : AndroidViewModel(application), T
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
-                    // No one tap meanwhile; the count still opens. The next visit asks again.
+                    // The usual float alone, so the counter is not stopped; the next visit asks again.
                     graph.logger.warn("Reading the drawer of $day failed: ${e.javaClass.simpleName}")
                     null
-                } ?: return@launch
+                }
             _view.update { it.copy(carryOver = day to expected) }
         }
     }
 
-    override fun countAndOpen(counted: Double, toSafe: Double) {
-        val day = state.value.status?.till ?: return
-        if (!day.canOpen || !Kassenbuch.morningCountAllowed(counted, toSafe)) return
-        book(counted, toSafe)
-    }
-
     /**
-     * Today's Anfangsbestand [opening], what is in the drawer; then [toSafe]
-     * of it to the safe. A float booked meanwhile on another device opens the
-     * till all the same, and nothing goes to the safe on its count's behalf.
+     * Today's Anfangsbestand [opening]; then [toSafe] of it as Geldtransit to
+     * the safe. A float booked meanwhile on another device opens the till all
+     * the same, and nothing goes to the safe on its behalf.
      */
     private fun book(opening: Double, toSafe: Double) {
         if (_view.value.opening) return
