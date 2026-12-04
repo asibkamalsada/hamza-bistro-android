@@ -44,7 +44,7 @@ import java.time.format.DateTimeFormatter
 // went through the card terminal, with the order numbers behind each sum.
 
 /** "Fr., 02.10.2026", in the device's language. */
-internal fun dayText(context: Context, day: LocalDate): String =
+private fun dayText(context: Context, day: LocalDate): String =
     DateTimeFormatter.ofPattern("EEE, dd.MM.yyyy", context.resources.configuration.locales[0]).format(day)
 
 /** The Kassensturz's words, from the resources, for [day]. */
