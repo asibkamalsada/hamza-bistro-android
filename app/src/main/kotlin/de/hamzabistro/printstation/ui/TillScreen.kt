@@ -562,6 +562,8 @@ internal fun tillProblemText(context: Context, problem: TillProblem): String =
                     CounterError.FREE_LINE -> R.string.till_free_refused
                     CounterError.PFAND -> R.string.till_pfand_refused
                     CounterError.PAY_OUT -> R.string.till_pay_out_refused
+                    CounterError.DISCOUNT -> R.string.till_discount_refused
+                    CounterError.STAFF_MEAL -> R.string.till_staff_meal_refused
                     CounterError.NOT_OPEN -> R.string.till_not_open
                     CounterError.CLOSED -> R.string.till_closed
                 }

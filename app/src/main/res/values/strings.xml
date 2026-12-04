@@ -1176,7 +1176,7 @@
     <string name="till_dishes">← Dishes</string>
     <string name="till_to_basket">Basket ➜</string>
     <string name="till_takeaway">Takeaway</string>
-    <string name="till_extra">Free amount, deposit back, clear</string>
+    <string name="till_extra">Free amount, deposit back, discount, clear</string>
     <string name="till_free">Free amount</string>
     <string name="till_free_text">What for</string>
     <string name="till_free_amount">Amount in €</string>
@@ -1192,6 +1192,23 @@
     <string name="till_free_refused" formatted="false">The till takes a free amount only with a text, €0.01 to €20.00, at 7 or 19 %.</string>
     <string name="till_pfand_refused">Deposit back is 1 to 99 bottles at €0.25, €0.15 or €0.08.</string>
     <string name="till_pay_out_refused">Nothing to take by card: deposit is paid out in cash.</string>
+    <string name="till_discount">Discount</string>
+    <string name="till_discount_reason">Reason (on the receipt)</string>
+    <string name="till_discount_by_percent">Percent</string>
+    <string name="till_discount_by_amount">Amount</string>
+    <string name="till_discount_percent">Percent, 1 to 100</string>
+    <string name="till_discount_rule">Off the food and drinks, never the deposit. One discount or staff meal per sale.</string>
+    <string name="till_discount_line_percent">Discount %1$d %% · %2$s</string>
+    <string name="till_discount_line">Discount · %1$s</string>
+    <string name="till_staff_meal">Staff meal</string>
+    <string name="till_staff_meal_reason">Reason, e.g. lunch on shift</string>
+    <string name="till_staff_meal_rule">The food and drinks for €0.00; a deposit is paid as always. On the receipt with its reason.</string>
+    <string name="till_staff_meal_line">Staff meal · %1$s</string>
+    <string name="till_discount_refused" formatted="false">The till takes a discount only with a reason, a whole 1 to 100 % or €0.01 up to the value of the food and drinks, and only one per sale.</string>
+    <string name="till_staff_meal_refused">A staff meal needs a reason and something to eat or drink in the basket, and only one per sale.</string>
+    <string name="till_nothing_to_pay">Nothing to take</string>
+    <string name="till_staff_meal_book">Book the staff meal</string>
+    <string name="till_nothing_to_pay_book">Close without money</string>
     <string name="till_not_open">The till is not open today: open it first, at the top of the Kasse or in the Kassenbuch.</string>
     <string name="till_closed">The till is closed for today. To sell again, reopen it in the Kassenbuch.</string>
     <string name="till_dine_in">Eat here</string>
