@@ -211,9 +211,8 @@ private fun StopCard(
                                 val cardChoice by actions.cardChoice.collectAsState()
                                 for (method in PaymentMethod.DOOR) {
                                     if (method == PaymentMethod.CARD) {
-                                        CardButton(cardChoice) { terminal -> actions.deliverByCard(order, terminal) }
-                                        // More than the bill on the card (hamza-bistro-web 20261128110000).
-                                        CardTipButton(cardChoice, order.total) { terminal, tip -> actions.deliverByCard(order, terminal, tip) }
+                                        // What S-POS charged is asked; more than the bill is the tip (#111).
+                                        CardButton(cardChoice, order.total) { terminal, tip -> actions.deliverByCard(order, terminal, tip) }
                                     } else {
                                         Button(onClick = { actions.deliver(order, method) }) { Text(paymentLabel(context, method)) }
                                     }
@@ -258,6 +257,16 @@ private fun Where(order: StaffOrder, onRoute: (() -> Unit)? = null) {
         modifier = if (onRoute != null) Modifier.clickable(onClick = onRoute) else Modifier,
     )
     StaffQueue.doorNote(order)?.let { Note(stringResource(R.string.door_note), it, MaterialTheme.colorScheme.surfaceVariant) }
+    // The name on the bell, and whatever the customer wrote that helps find the door.
+    if (order.customerName.isNotBlank()) {
+        Text(order.customerName, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
+    }
+    if (order.notes.isNotBlank()) {
+        Note(stringResource(R.string.customer_note), order.notes, MaterialTheme.colorScheme.surfaceVariant)
+    }
+    if (order.unverifiedAddress) {
+        Text(stringResource(R.string.unverified_address), color = toneColor(Tone.SOON), fontWeight = FontWeight.SemiBold)
+    }
     OnlineLine(order)
     // Held online, not paid yet: the line above says there is nothing to collect.
     if (order.paymentMethod != PaymentMethod.ONLINE) {

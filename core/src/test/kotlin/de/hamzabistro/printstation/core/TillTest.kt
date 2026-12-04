@@ -404,6 +404,8 @@ class TillTest {
         restarted.resume(found)
         assertEquals(TillStep.CARD, restarted.state.value.step, "the card may have gone through")
         assertTrue(restarted.state.value.open.isEmpty())
+        // Looked up in S-POS first (#111), then booked.
+        restarted.cardChecked()
         restarted.cardPaid()
         assertEquals(TillStep.DONE, restarted.state.value.step)
 
@@ -571,5 +573,59 @@ class TillTest {
         rungUp()
         till.awaitReceipt()
         assertEquals(0, fake.calls.count { it.startsWith("get") })
+    }
+
+    // ---------------------------------------------------------------------
+    // An interrupted card payment (#111, F5)
+    // ---------------------------------------------------------------------
+
+    @Test
+    fun `a card step found again after a restart says to look in S-POS first, one reached by hand does not`() = runTest {
+        rungUp()
+        till.chooseCard()
+        assertEquals(TillStep.CARD, now.step)
+        assertFalse(now.cardInterrupted, "reached by tapping Karte")
+
+        val restarted = Till(fake, newId = { "other" })
+        restarted.refresh()
+        restarted.resume(restarted.state.value.open.single())
+        assertEquals(TillStep.CARD, restarted.state.value.step)
+        assertTrue(restarted.state.value.cardInterrupted, "S-POS may have taken it, or not")
+
+        // Back to the choice and Karte again: now it is this device's own card step.
+        restarted.back()
+        assertFalse(restarted.state.value.cardInterrupted)
+        restarted.chooseCard()
+        assertFalse(restarted.state.value.cardInterrupted)
+    }
+
+    @Test
+    fun `an open sale with no card pending is resumed on the choice, not as interrupted`() = runTest {
+        rungUp()
+        val restarted = Till(fake, newId = { "other" })
+        restarted.refresh()
+        restarted.resume(restarted.state.value.open.single())
+        assertEquals(TillStep.PAY, restarted.state.value.step)
+        assertFalse(restarted.state.value.cardInterrupted)
+    }
+
+    @Test
+    fun `an interrupted card payment is neither booked nor declined until S-POS was looked at`() = runTest {
+        rungUp()
+        till.chooseCard()
+        val restarted = Till(fake, newId = { "other" })
+        restarted.refresh()
+        restarted.resume(restarted.state.value.open.single())
+        assertTrue(restarted.state.value.cardInterrupted)
+
+        restarted.cardPaid()
+        restarted.cardDeclined()
+        assertEquals(TillStep.CARD, restarted.state.value.step, "nothing happens before S-POS was looked at")
+        assertTrue(restarted.state.value.cardInterrupted)
+
+        restarted.cardChecked()
+        assertFalse(restarted.state.value.cardInterrupted)
+        restarted.cardPaid()
+        assertTrue(restarted.state.value.step != TillStep.CARD, "booked once looked at")
     }
 }

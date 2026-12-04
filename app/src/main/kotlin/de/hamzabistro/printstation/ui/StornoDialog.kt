@@ -26,14 +26,11 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import de.hamzabistro.printstation.PrintStationApp
 import de.hamzabistro.printstation.R
-import de.hamzabistro.printstation.core.NeedsServerUpdateException
 import de.hamzabistro.printstation.core.PaymentMethod
-import de.hamzabistro.printstation.core.PrinterException
 import de.hamzabistro.printstation.core.RefundMethod
 import de.hamzabistro.printstation.core.Storno
 import de.hamzabistro.printstation.core.Stornos
 import java.util.UUID
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -110,19 +107,7 @@ class StornoViewModel(application: Application) : AndroidViewModel(application) 
         if (now.printing || now.done == null) return
         _state.update { it?.copy(printing = true, printed = false, printError = null) }
         viewModelScope.launch {
-            val failure =
-                try {
-                    graph.printStornoReceipt(now.target.orderId)
-                    null
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: NeedsServerUpdateException) {
-                    app.getString(R.string.till_print_old)
-                } catch (e: PrinterException) {
-                    app.getString(R.string.till_print_failed, e.message.orEmpty())
-                } catch (e: Exception) {
-                    failureText(app, e)
-                }
+            val failure = printOutcome(app) { graph.printStornoReceipt(now.target.orderId) }
             _state.update { it?.copy(printing = false, printed = failure == null, printError = failure) }
         }
     }

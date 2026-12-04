@@ -46,7 +46,55 @@ data class CounterStatus(
     val open: Int = 0,
     /** Open from an earlier day: they stop the next real sale. */
     val stale: Int = 0,
-)
+    /** Opened and closed (20261204100000); null before. */
+    val till: TillDay? = null,
+) {
+    /** Why a real sale would be refused now, or null. */
+    val shut: TillShut?
+        get() = till?.shut
+}
+
+/** counter_status().till: whether the drawer is opened, or closed for the evening. */
+@Serializable
+data class TillDay(
+    val opened: Boolean = false,
+    @SerialName("require_open") val requireOpen: Boolean = false,
+    val closed: TillClosing? = null,
+    /** What the last close before today left in the drawer: the float to offer (#112). */
+    val carry: Double? = null,
+    /** The last day before today that was opened and never closed by hand (YYYY-MM-DD), or null. */
+    val unclosed: String? = null,
+) {
+    /** The float is not booked today and the till is not closed: "Kasse öffnen" is offered (#112). */
+    val canOpen: Boolean
+        get() = !opened && closed == null
+
+    /**
+     * The day before ended at midnight without the evening count (#112): the
+     * drawer still holds that day's takings, so [carry], an older close's, is
+     * not what is in it.
+     */
+    val afterUnclosed: Boolean
+        get() = canOpen && unclosed != null
+
+    val shut: TillShut?
+        get() =
+            when {
+                !requireOpen -> null
+                closed != null -> TillShut.CLOSED
+                !opened -> TillShut.NOT_OPEN
+                else -> null
+            }
+}
+
+/** Why the till takes no real sale now. */
+enum class TillShut {
+    /** No float booked today. */
+    NOT_OPEN,
+
+    /** Closed for the evening. */
+    CLOSED,
+}
 
 /** What a basket comes to at the counter, the deal of the day taken off. */
 @Serializable
@@ -64,7 +112,11 @@ data class CounterLine(
     val price: Double = 0.0,
     val deposit: Double = 0.0,
     val qty: Int = 1,
-    /** "free" or "pfand_back" for a line that is no dish (20261128210000); null for a dish. */
+    /**
+     * "free" or "pfand_back" for a line that is no dish (20261128210000),
+     * "rabatt" or "personal" for what was taken off the goods
+     * (20261205100000); null for a dish.
+     */
     val kind: String? = null,
 )
 
@@ -157,6 +209,14 @@ data class CounterSale(
     /** Nothing to take: Pfand paid out, in cash only (HB521). */
     val payOut: Boolean
         get() = CounterSales.cents(total) <= 0
+
+    /** Exactly 0,00: a Personalessen (20261205100000). Closed in cash, no money moves. */
+    val nothingToPay: Boolean
+        get() = CounterSales.cents(total) == 0L
+
+    /** A Personalessen: its last line takes all the goods off. */
+    val staffMeal: Boolean
+        get() = lines.any { it.kind == TillExtras.KIND_STAFF_MEAL }
 }
 
 /** Why the till refused, by its error code. */
@@ -216,7 +276,22 @@ enum class CounterError(val code: String) {
     PFAND("HB520"),
 
     /** HB521: a sale of 0,00 € or less is paid out in cash, never by card. */
-    PAY_OUT("HB521");
+    PAY_OUT("HB521"),
+
+    /**
+     * HB560: a Rabatt the till does not take: a reason, a whole 1 to 100 %
+     * or 0,01 € up to the goods; goods to take it off; one per sale.
+     */
+    DISCOUNT("HB560"),
+
+    /** HB561: a Personalessen needs a reason and something to eat or drink; one per sale. */
+    STAFF_MEAL("HB561"),
+
+    /** HB546: the till is not opened today: the float first, in the Kassenbuch. */
+    NOT_OPEN("HB546"),
+
+    /** HB547: the till is closed for today: reopen it in the Kassenbuch. */
+    CLOSED("HB547");
 
     companion object {
         fun of(code: String?): CounterError? =

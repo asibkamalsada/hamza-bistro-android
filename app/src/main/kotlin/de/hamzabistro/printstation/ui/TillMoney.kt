@@ -1,7 +1,5 @@
 package de.hamzabistro.printstation.ui
 
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -17,7 +15,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
@@ -25,7 +22,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -40,8 +36,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
@@ -57,13 +51,10 @@ import androidx.compose.ui.unit.sp
 import de.hamzabistro.printstation.R
 import de.hamzabistro.printstation.core.CardChoice
 import de.hamzabistro.printstation.core.CardTerminal
-import de.hamzabistro.printstation.core.CashUpText
 import de.hamzabistro.printstation.core.CounterPayment
-import de.hamzabistro.printstation.core.CounterReceipt
 import de.hamzabistro.printstation.core.CounterSale
 import de.hamzabistro.printstation.core.CounterSales
 import de.hamzabistro.printstation.core.PaymentMethod
-import de.hamzabistro.printstation.core.Qr
 import de.hamzabistro.printstation.core.TillState
 
 // From "Kassieren" to the receipt. Every page is the same: what went wrong on
@@ -154,22 +145,7 @@ private fun TillAmount(caption: String, amount: Double, size: TextUnit = 64.sp) 
 
 /** A line that says how something went. */
 @Composable
-private fun TillNote(text: String, bad: Boolean = false, good: Boolean = false) {
-    Text(
-        text,
-        fontSize = 18.sp,
-        lineHeight = 24.sp,
-        fontWeight = FontWeight.SemiBold,
-        textAlign = TextAlign.Center,
-        color =
-            when {
-                bad -> MaterialTheme.colorScheme.error
-                good -> MaterialTheme.colorScheme.primary
-                else -> MaterialTheme.colorScheme.onSurface
-            },
-        modifier = Modifier.widthIn(max = 560.dp),
-    )
-}
+private fun TillNote(text: String, bad: Boolean = false, good: Boolean = false) = ReceiptNote(text, bad, good)
 
 // ---------------------------------------------------------------------------
 // Bar or Karte
@@ -210,6 +186,23 @@ internal fun TillPayPane(state: TillState, sale: CounterSale, model: TillActions
 
 @Composable
 private fun TillHow(state: TillState, sale: CounterSale, model: TillActions) {
+    if (sale.nothingToPay) {
+        // 0,00 €: a 100 % Rabatt, or a Personalessen (20261205100000; not
+        // offered, TillExtras.STAFF_MEAL_OFFERED). Closed in cash, no money moves.
+        TillAmount(stringResource(R.string.till_nothing_to_pay), 0.0)
+        TillButton(
+            stringResource(if (sale.staffMeal) R.string.till_staff_meal_book else R.string.till_nothing_to_pay_book),
+            {
+                model.chooseCash()
+                model.cashPaid()
+            },
+            Modifier.fillMaxWidth().widthIn(max = 720.dp),
+            !state.busy,
+            height = 144.dp,
+            size = 32.sp,
+        )
+        return
+    }
     if (sale.payOut) {
         // Pfand paid out (20261128210000): from the drawer, in cash, never by card.
         TillAmount(stringResource(R.string.till_pay_out), -sale.total)
@@ -407,21 +400,30 @@ internal fun TillCardPane(state: TillState, sale: CounterSale, model: TillAction
     val choice = model.cardChoice
     val offered = offeredTerminals(choice)
     var picked by remember(sale.id, choice) { mutableStateOf<CardTerminal?>((choice as? CardChoice.Usual)?.terminal) }
-    // A tip on top of the bill (hamza-bistro-web 20261128110000): what S-POS
-    // charged, asked in a dialog; null for none.
-    var tip by remember(sale.id) { mutableStateOf<Double?>(null) }
-    var tipping by remember(sale.id) { mutableStateOf(false) }
+    // "In S-POS abgebucht" (#111): asked after "Karte bezahlt"; more than the
+    // bill is the card tip, so none hides a missing amount.
+    var asking by remember(sale.id) { mutableStateOf(false) }
+    // A card payment found again after the app stopped: S-POS is looked at first.
+    val interrupted = state.cardInterrupted
     TillPage(
         state,
         model,
         bottom = {
-            TillButton(stringResource(R.string.till_card_declined), model::cardDeclined, Modifier.weight(1f), !state.busy, TillTone.NO, height = 88.dp, size = 20.sp)
+            TillButton(
+                stringResource(R.string.till_card_declined),
+                model::cardDeclined,
+                Modifier.weight(1f),
+                !state.busy && !interrupted,
+                TillTone.NO,
+                height = 88.dp,
+                size = 20.sp,
+            )
             // The phone is the highlighted one above: a phone's narrow button has no room for its name too.
             TillButton(
                 stringResource(R.string.till_card_paid),
-                { model.cardPaidOn(picked, tip) },
+                { asking = true },
                 Modifier.weight(1f),
-                !state.busy && (offered.isEmpty() || picked != null),
+                !state.busy && !interrupted && (offered.isEmpty() || picked != null),
                 height = 88.dp,
                 size = 20.sp,
             )
@@ -429,29 +431,27 @@ internal fun TillCardPane(state: TillState, sale: CounterSale, model: TillAction
     ) {
         TillColumn(Modifier.fillMaxSize()) {
             TillAmount(stringResource(R.string.till_card_title), sale.total, size = 72.sp)
-            TillNote(stringResource(R.string.till_card_text))
-            // "Trinkgeld": the customer gave more on the card.
-            val given = tip
-            if (given != null) {
-                TillNote(stringResource(R.string.till_tip_given, CashUpText.euro(given), CashUpText.euro(sale.total + given)))
+            if (interrupted) {
+                TillNote(stringResource(R.string.till_card_interrupted))
+                TillButton(
+                    stringResource(R.string.till_card_checked),
+                    model::cardChecked,
+                    Modifier.fillMaxWidth(),
+                    !state.busy,
+                    height = 64.dp,
+                    size = 18.sp,
+                )
+            } else {
+                TillNote(stringResource(R.string.till_card_text))
             }
-            TillButton(
-                stringResource(if (given == null) R.string.tip_add else R.string.tip_change),
-                { tipping = true },
-                Modifier.fillMaxWidth(),
-                !state.busy,
-                TillTone.QUIET,
-                height = 56.dp,
-                size = 16.sp,
-            )
-            if (tipping) {
-                TipDialog(
+            if (asking) {
+                CardChargedDialog(
                     sale.total,
-                    onTip = {
-                        tip = it.takeIf { amount -> amount > 0.0 }
-                        tipping = false
+                    onBook = { tip ->
+                        asking = false
+                        model.cardPaidOn(picked, tip)
                     },
-                    onDismiss = { tipping = false },
+                    onDismiss = { asking = false },
                 )
             }
             if (offered.isNotEmpty()) {
@@ -538,14 +538,14 @@ internal fun TillDonePane(
                     TillReceiptNotes(state, sale, model)
                 }
                 VerticalDivider()
-                TillColumn(Modifier.weight(1f).fillMaxHeight()) { TillCode(receipt, 300.dp) }
+                TillColumn(Modifier.weight(1f).fillMaxHeight()) { ReceiptCode(receipt, 300.dp) }
             }
         } else {
             val roomy = maxWidth >= 600.dp
             TillColumn(Modifier.fillMaxSize()) {
                 TillPaid(state, sale, view, if (roomy || receipt == null) 64.sp else 44.sp)
                 // Held out to the customer: before everything that is only for the till.
-                if (receipt != null) TillCode(receipt, if (roomy) 320.dp else 196.dp)
+                if (receipt != null) ReceiptCode(receipt, if (roomy) 320.dp else 196.dp)
                 TillReceiptNotes(state, sale, model)
             }
         }
@@ -587,48 +587,8 @@ private fun TillPaid(state: TillState, sale: CounterSale, view: TillView, size: 
 @Composable
 private fun TillReceiptNotes(state: TillState, sale: CounterSale, model: TillActions) {
     val receipt = sale.receipt
-    if (receipt == null) TillNote(stringResource(R.string.till_no_receipt)) else TillReceiptState(receipt, state.stoppedWaiting)
+    if (receipt == null) TillNote(stringResource(R.string.till_no_receipt)) else ReceiptStatus(receipt, state.stoppedWaiting)
+    // Bewirtungsbeleg and "Rechnung an …" (#113): for a signed sale, once its order is there.
+    if (receipt != null) sale.orderId?.let { SaleExtras(SaleRef(it, sale.number, sale.total), copy = false) }
     if (!model.canPrint) Text(stringResource(R.string.till_no_printer), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-}
-
-/** What the customer scans. */
-@Composable
-private fun TillCode(receipt: CounterReceipt, side: Dp) {
-    QrImage(receipt.link, stringResource(R.string.till_qr), side)
-    // In training it is said below, or beside: no receipt.
-    if (!receipt.training) Text(stringResource(R.string.till_scan), fontSize = 18.sp, lineHeight = 24.sp, textAlign = TextAlign.Center)
-}
-
-/** What the receipt says about its signature, in short. */
-@Composable
-private fun TillReceiptState(receipt: CounterReceipt, stoppedWaiting: Boolean) {
-    when {
-        receipt.training -> TillNote(stringResource(R.string.till_receipt_training))
-        receipt.signed && receipt.outage -> TillNote(stringResource(R.string.till_receipt_late))
-        receipt.signed -> TillNote(stringResource(R.string.till_receipt_signed), good = true)
-        receipt.pending && !receipt.outage && !stoppedWaiting ->
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                CircularProgressIndicator(Modifier.size(28.dp))
-                TillNote(stringResource(R.string.till_receipt_pending))
-            }
-        // The sale stands: the receipt says the TSE did not answer, and the signature follows.
-        else -> TillNote(stringResource(R.string.till_receipt_outage), bad = true)
-    }
-    if (receipt.env == "TEST") TillNote(stringResource(R.string.till_receipt_test))
-}
-
-/** A QR code, black on white whatever the theme, with the border it needs. */
-@Composable
-internal fun QrImage(text: String, description: String, side: Dp = 240.dp) {
-    val qr = remember(text) { Qr.of(text) }
-    Canvas(
-        Modifier.size(side).background(Color.White).padding(16.dp).semantics { contentDescription = description }
-    ) {
-        val dot = size.minDimension / qr.size
-        for (row in 0 until qr.size) {
-            for (column in 0 until qr.size) {
-                if (qr.dark(row, column)) drawRect(Color.Black, Offset(column * dot, row * dot), Size(dot, dot))
-            }
-        }
-    }
 }

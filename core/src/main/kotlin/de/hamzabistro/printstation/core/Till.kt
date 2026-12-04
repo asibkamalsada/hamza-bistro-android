@@ -72,6 +72,12 @@ data class TillState(
     val busy: Boolean = false,
     /** The card was declined just now. */
     val declined: Boolean = false,
+    /**
+     * The card step was found again rather than reached (a restart, another
+     * device, a lost answer): S-POS may have taken the money or not, so it is
+     * looked up there before either button (#111, F5).
+     */
+    val cardInterrupted: Boolean = false,
     /** The receipt's signature has been waited for long enough. */
     val stoppedWaiting: Boolean = false,
     val problem: TillProblem? = null,
@@ -173,11 +179,15 @@ class Till(
 
     fun clear() = edit { it.copy(lines = emptyList(), dineIn = false) }
 
-    /** Any change to the basket is another basket, and another sale. */
+    /**
+     * Any change to the basket is another basket, and another sale. A Rabatt
+     * or Personalessen is set against what the basket now holds, and stays
+     * its last line ([TillExtras.settle]).
+     */
     private fun edit(change: (TillState) -> TillState) {
         val before = _state.value
         if (before.step != TillStep.DISHES || before.busy) return
-        val after = change(before)
+        val after = change(before).let { it.copy(lines = TillExtras.settle(it.lines)) }
         if (after.lines != before.lines || after.dineIn != before.dineIn || after.training != before.training) key = null
         _state.value = after.copy(problem = null)
     }
@@ -247,7 +257,15 @@ class Till(
 
     /** "Abgelehnt": nothing was booked; cash, the card again, or no sale. */
     suspend fun cardDeclined() {
-        if (_state.value.step == TillStep.CARD) leaveCard(declined = true)
+        if (_state.value.step == TillStep.CARD && !_state.value.cardInterrupted) leaveCard(declined = true)
+    }
+
+    /**
+     * "In S-POS nachgesehen": after an interrupted card payment, S-POS's
+     * Transaktionen were looked at; only now can it be booked or declined.
+     */
+    fun cardChecked() {
+        if (_state.value.step == TillStep.CARD) _state.update { it.copy(cardInterrupted = false) }
     }
 
     private suspend fun leaveCard(declined: Boolean) {
@@ -267,7 +285,7 @@ class Till(
      * [tip] on top of the bill when the customer gave one (20261128110000).
      */
     suspend fun cardPaid(terminal: CardTerminal? = null, tip: Double? = null) {
-        if (_state.value.step == TillStep.CARD) pay(CounterPayment.CARD, terminal?.id, tip)
+        if (_state.value.step == TillStep.CARD && !_state.value.cardInterrupted) pay(CounterPayment.CARD, terminal?.id, tip)
     }
 
     private suspend fun pay(method: CounterPayment, cardTerminal: Int? = null, tip: Double? = null) {
@@ -338,7 +356,10 @@ class Till(
     private fun show(sale: CounterSale) {
         when (sale.state) {
             // A card payment was being taken when it was left: the amount again, and whether it went through.
-            SaleState.OPEN -> take(sale, if (sale.cardPending) TillStep.CARD else TillStep.PAY)
+            SaleState.OPEN -> {
+                take(sale, if (sale.cardPending) TillStep.CARD else TillStep.PAY)
+                if (sale.cardPending) _state.update { it.copy(cardInterrupted = true) }
+            }
             SaleState.PAID ->
                 _state.update { it.copy(sale = sale, step = TillStep.DONE, declined = false, stoppedWaiting = false, problem = null, open = it.open.without(sale)) }
             SaleState.ABORTED,
@@ -351,7 +372,7 @@ class Till(
 
     private fun take(sale: CounterSale, step: TillStep) =
         _state.update {
-            it.copy(sale = sale, step = step, given = "", declined = false, problem = null, open = it.open.without(sale))
+            it.copy(sale = sale, step = step, given = "", declined = false, cardInterrupted = false, problem = null, open = it.open.without(sale))
         }
 
     private fun List<CounterSale>.without(sale: CounterSale) = filterNot { it.id == sale.id }

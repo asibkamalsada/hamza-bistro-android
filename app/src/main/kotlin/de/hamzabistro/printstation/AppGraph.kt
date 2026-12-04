@@ -35,6 +35,7 @@ import de.hamzabistro.printstation.core.PrinterException
 import de.hamzabistro.printstation.core.QueueState
 import de.hamzabistro.printstation.core.RatingWatch
 import de.hamzabistro.printstation.core.RatingsState
+import de.hamzabistro.printstation.core.Reprints
 import de.hamzabistro.printstation.core.SessionManager
 import de.hamzabistro.printstation.core.SignedOutException
 import de.hamzabistro.printstation.core.StaffOrder
@@ -48,16 +49,19 @@ import de.hamzabistro.printstation.core.SupabaseStornoBackend
 import de.hamzabistro.printstation.core.SupabaseDevicesBackend
 import de.hamzabistro.printstation.core.SupabaseDishSalesBackend
 import de.hamzabistro.printstation.core.SupabaseHistoryBackend
+import de.hamzabistro.printstation.core.SupabaseInvoiceBackend
 import de.hamzabistro.printstation.core.SupabaseIncomingCallsBackend
 import de.hamzabistro.printstation.core.SupabaseIssuesBackend
 import de.hamzabistro.printstation.core.SupabaseMenuBackend
 import de.hamzabistro.printstation.core.SupabaseKassenausfallBackend
 import de.hamzabistro.printstation.core.SupabaseKassenbuchBackend
+import de.hamzabistro.printstation.core.SupabaseCardReportBackend
 import de.hamzabistro.printstation.core.SupabaseNachschauBackend
 import de.hamzabistro.printstation.core.SupabaseOpsBackend
 import de.hamzabistro.printstation.core.SupabasePhoneOrderBackend
 import de.hamzabistro.printstation.core.SupabasePrintBackend
 import de.hamzabistro.printstation.core.SupabaseRatingsBackend
+import de.hamzabistro.printstation.core.SupabaseReceiptBackend
 import de.hamzabistro.printstation.core.SupabaseShopBackend
 import de.hamzabistro.printstation.core.SupabaseStaffBackend
 import de.hamzabistro.printstation.core.Till
@@ -148,6 +152,12 @@ class AppGraph(context: Context) {
     /** "Letzte Bestellungen" and today's takings. */
     val history = SupabaseHistoryBackend(config, http, sessions)
 
+    /** A past sale's receipts, for reprinting from the Verlauf (#110). */
+    val receipts = SupabaseReceiptBackend(config, http, sessions)
+
+    /** "Rechnung an …" on a paid sale's receipt (#113). */
+    val invoices = SupabaseInvoiceBackend(config, http, sessions)
+
     /** Kassen-Nachschau: the files a tax inspection is handed (hamza-bistro-web 20261127190000_kassen_nachschau). */
     val nachschau = SupabaseNachschauBackend(config, http, sessions)
 
@@ -199,6 +209,9 @@ class AppGraph(context: Context) {
 
     /** The Kassenausfall: the outage note and the paper Notbelege entered afterwards (hamza-bistro-web 20261128140000_kassenausfall). */
     val kassenausfall = SupabaseKassenausfallBackend(config, http, sessions, ::counterDevice)
+
+    /** The S-POS Tagesabgleich: each phone's day total as S-POS shows it (hamza-bistro-web 20261205110000_card_reconcile). */
+    val cardReports = SupabaseCardReportBackend(config, http, sessions, ::counterDevice)
 
     /** The Kasse: one for the process, so a sale being paid outlives its screen. Keeps nothing on the device. */
     val till = Till(counter, newId = { UUID.randomUUID().toString() }, logger)
@@ -542,30 +555,43 @@ class AppGraph(context: Context) {
         queue.refresh()
     }
 
-    /** The customer's receipt of a counter sale's order, on this device's printer. */
-    suspend fun printReceipt(order: String) {
+    /**
+     * The customer's receipt of a counter sale's order, on this device's
+     * printer. A [copy] — a reprint from the Verlauf — says "KOPIE" on top.
+     */
+    suspend fun printReceipt(order: String, copy: Boolean = false) {
         val chosen = settings.printer ?: throw PrinterException("no printer chosen")
         val receipt = backend.receipt(order, TICKET_LANG) ?: throw PrinterException("there is no receipt for this sale")
-        withTimeoutOrNull(TICKET_TIMEOUT) { printer(chosen.address).print(receipt) }
+        withTimeoutOrNull(TICKET_TIMEOUT) { printer(chosen.address).print(copied(receipt, copy)) }
             ?: throw PrinterException("the printer did not answer")
     }
 
-    /** The receipt of an order's Storno, on this device's printer. */
-    suspend fun printStornoReceipt(order: String) {
+    /** The receipt of an order's Storno, on this device's printer; "KOPIE" on top for a [copy]. */
+    suspend fun printStornoReceipt(order: String, copy: Boolean = false) {
         val chosen = settings.printer ?: throw PrinterException("no printer chosen")
         val receipt = backend.stornoReceipt(order, TICKET_LANG) ?: throw PrinterException("there is no signed Storno for this order")
-        withTimeoutOrNull(TICKET_TIMEOUT) { printer(chosen.address).print(receipt) }
+        withTimeoutOrNull(TICKET_TIMEOUT) { printer(chosen.address).print(copied(receipt, copy)) }
             ?: throw PrinterException("the printer did not answer")
     }
 
-    /** The receipt of one of an order's Teilstornos, on this device's printer. */
-    suspend fun printPartStornoReceipt(order: String, partStorno: String) {
+    /** The receipt of one of an order's Teilstornos, on this device's printer; "KOPIE" on top for a [copy]. */
+    suspend fun printPartStornoReceipt(order: String, partStorno: String, copy: Boolean = false) {
         val chosen = settings.printer ?: throw PrinterException("no printer chosen")
         val receipt =
             backend.partStornoReceipt(order, partStorno, TICKET_LANG) ?: throw PrinterException("there is no signed Teilstorno of this order")
-        withTimeoutOrNull(TICKET_TIMEOUT) { printer(chosen.address).print(receipt) }
+        withTimeoutOrNull(TICKET_TIMEOUT) { printer(chosen.address).print(copied(receipt, copy)) }
             ?: throw PrinterException("the printer did not answer")
     }
+
+    /** A sale's receipt as a Bewirtungsbeleg (#113), on this device's printer; "KOPIE" on top for a [copy]. */
+    suspend fun printBewirtung(order: String, copy: Boolean = false) {
+        val chosen = settings.printer ?: throw PrinterException("no printer chosen")
+        val receipt = backend.bewirtungReceipt(order, TICKET_LANG) ?: throw PrinterException("there is no receipt for this sale")
+        withTimeoutOrNull(TICKET_TIMEOUT) { printer(chosen.address).print(copied(receipt, copy)) }
+            ?: throw PrinterException("the printer did not answer")
+    }
+
+    private fun copied(receipt: ByteArray, copy: Boolean): ByteArray = if (copy) Reprints.markCopy(receipt) else receipt
 
     /**
      * A dish's photo, for the preview beside its form: at most

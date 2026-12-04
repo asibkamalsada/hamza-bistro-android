@@ -16,6 +16,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ApplicationProvider
 import de.hamzabistro.printstation.PrintStationApp
 import de.hamzabistro.printstation.core.BasketLine
@@ -74,7 +75,7 @@ class TillScreenTest {
         compose.waitForIdle()
         assertEquals(3, till.state.value.lines.first().qty)
         // In the menu where the bin was, and asked first.
-        compose.onNodeWithContentDescription("Free amount, deposit back, clear").performClick()
+        compose.onNodeWithContentDescription("Free amount, deposit back, discount, clear").performClick()
         compose.onNodeWithText("Empty the basket").performClick()
         compose.waitForIdle()
         assertEquals(2, till.state.value.lines.size)
@@ -83,7 +84,7 @@ class TillScreenTest {
         assertTrue(till.state.value.lines.isEmpty())
         compose.onNodeWithTag(BASKET_GO_TAG).assertIsNotEnabled()
         // Bottles back from the same menu: a line of the basket (20261128210000).
-        compose.onNodeWithContentDescription("Free amount, deposit back, clear").performClick()
+        compose.onNodeWithContentDescription("Free amount, deposit back, discount, clear").performClick()
         compose.onNodeWithText("Deposit back").performClick()
         compose.onNodeWithText("Add").performClick()
         compose.waitForIdle()
@@ -209,7 +210,9 @@ class TillScreenTest {
                 }
             }
         }
-        compose.onNodeWithText("Cash-up").assertIsDisplayed()
+        compose.onNodeWithText("Cash book").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Till").assertDoesNotExist()
+        // What it enters are counter sales: no till, no Kassenausfall.
+        compose.onNodeWithText("Till outage").assertDoesNotExist()
     }
 }

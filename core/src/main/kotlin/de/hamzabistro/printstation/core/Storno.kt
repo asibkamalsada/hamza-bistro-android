@@ -123,10 +123,14 @@ object Stornos {
     fun can(order: StaffOrder, mark: StornoMark?, parts: List<PartStornoMark> = emptyList()): Boolean =
         order.status == OrderStatus.DELIVERED && mark == null && parts.isEmpty()
 
-    /** The ways the money can go back, the usual first: the way it was paid, and cash. */
+    /**
+     * The ways the money can go back, the usual first: the way it was paid,
+     * and cash; a card sale on the card only (hamza-bistro-web
+     * 20261206100000, HB504 for cash), so S-POS's day total stays right.
+     */
     fun refundMethods(paid: PaymentMethod?): List<RefundMethod> =
         when (paid) {
-            PaymentMethod.CARD -> listOf(RefundMethod.CARD, RefundMethod.CASH)
+            PaymentMethod.CARD -> listOf(RefundMethod.CARD)
             PaymentMethod.ONLINE -> listOf(RefundMethod.ONLINE, RefundMethod.CASH)
             PaymentMethod.CASH, null -> listOf(RefundMethod.CASH)
         }
