@@ -367,7 +367,7 @@ fun OrderCard(
                     )
                 }
                 Text(
-                    stringResource(R.string.ordered_at, Format.clock(order.createdAt)),
+                    stringResource(R.string.ordered_at, Format.dayClock(order.createdAt)),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.align(Alignment.CenterVertically),
