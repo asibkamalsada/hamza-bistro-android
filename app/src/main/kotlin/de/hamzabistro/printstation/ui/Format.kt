@@ -28,6 +28,9 @@ object Format {
     /** "22.11.". */
     fun day(at: Instant): String = DAY.format(at.atZone(AlarmPolicy.LEIPZIG))
 
+    /** "22.11. 18:32", for a moment that may not be today. */
+    fun dayClock(at: Instant): String = "${day(at)} ${clock(at)}"
+
     /** "22:00", for a time of day with no date. */
     fun time(at: LocalTime): String = CLOCK.format(at)
 
