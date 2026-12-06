@@ -33,6 +33,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -49,6 +50,7 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import de.hamzabistro.printstation.R
+import de.hamzabistro.printstation.core.CardCheck
 import de.hamzabistro.printstation.core.CardChoice
 import de.hamzabistro.printstation.core.CardTerminal
 import de.hamzabistro.printstation.core.CounterPayment
@@ -400,9 +402,12 @@ internal fun TillCardPane(state: TillState, sale: CounterSale, model: TillAction
     val choice = model.cardChoice
     val offered = offeredTerminals(choice)
     var picked by remember(sale.id, choice) { mutableStateOf<CardTerminal?>((choice as? CardChoice.Usual)?.terminal) }
-    // "In S-POS abgebucht" (#111): asked after "Karte bezahlt"; more than the
-    // bill is the card tip, so none hides a missing amount.
-    var asking by remember(sale.id) { mutableStateOf(false) }
+    // "In S-POS abgebucht" (#111): right on this page, filled with the bill, so
+    // the usual case is the one tap on "Karte bezahlt" once S-POS shows
+    // "Zahlung erfolgreich". More than the bill is the card tip, less is
+    // refused: none hides a missing amount, and nothing is asked twice.
+    var charged by rememberSaveable(sale.id, sale.total) { mutableStateOf(CardCheck.start(sale.total, null)) }
+    val check = CardCheck.of(charged, sale.total)
     // A card payment found again after the app stopped: S-POS is looked at first.
     val interrupted = state.cardInterrupted
     TillPage(
@@ -421,9 +426,9 @@ internal fun TillCardPane(state: TillState, sale: CounterSale, model: TillAction
             // The phone is the highlighted one above: a phone's narrow button has no room for its name too.
             TillButton(
                 stringResource(R.string.till_card_paid),
-                { asking = true },
+                { if (CardCheck.bookable(check)) model.cardPaidOn(picked, CardCheck.tip(check)) },
                 Modifier.weight(1f),
-                !state.busy && !interrupted && (offered.isEmpty() || picked != null),
+                !state.busy && !interrupted && (offered.isEmpty() || picked != null) && CardCheck.bookable(check),
                 height = 88.dp,
                 size = 20.sp,
             )
@@ -444,16 +449,7 @@ internal fun TillCardPane(state: TillState, sale: CounterSale, model: TillAction
             } else {
                 TillNote(stringResource(R.string.till_card_text))
             }
-            if (asking) {
-                CardChargedDialog(
-                    sale.total,
-                    onBook = { tip ->
-                        asking = false
-                        model.cardPaidOn(picked, tip)
-                    },
-                    onDismiss = { asking = false },
-                )
-            }
+            CardChargedField(charged, check, Modifier.widthIn(max = 360.dp)) { charged = it }
             if (offered.isNotEmpty()) {
                 TillNote(stringResource(R.string.card_terminal_pick))
                 // As many in a row as fit a name like "S-POS 1" whole: all five on the

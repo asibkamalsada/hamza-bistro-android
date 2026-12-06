@@ -1239,8 +1239,8 @@
     <string name="till_exact">Passend</string>
     <string name="till_given">Gegeben</string>
     <string name="till_cash_paid">✓ Bar bezahlt</string>
-    <string name="till_card_title">Diesen Betrag in die Karten-App eingeben</string>
-    <string name="till_card_text">„Karte bezahlt“ erst tippen, wenn die Karten-App die Zahlung bestätigt. Unsicher? Erst dort nachsehen.</string>
+    <string name="till_card_title">Diesen Betrag in S-POS eingeben</string>
+    <string name="till_card_text">„Karte bezahlt“ erst tippen, wenn S-POS „Zahlung erfolgreich“ zeigt. Mit Trinkgeld den abgebuchten Betrag unten anpassen.</string>
     <string name="till_card_paid">✓ Karte bezahlt</string>
     <string name="till_card_declined">✕ Abgelehnt</string>
     <string name="till_paid">✓ Bezahlt · %1$s</string>
