@@ -478,10 +478,12 @@
     <string name="kb_error_closed">The till is closed for today</string>
     <string name="kb_error_sales_open">A counter sale is still open: finish or abort it first</string>
     <string name="kb_error_not_closed">The till is not closed</string>
-    <string name="kb_till_not_open">The till is not open today: count the float to open it. Until then the counter takes no sales.</string>
+    <string name="kb_till_not_open">The till is not open yet today. Until it is, the counter takes no sales.</string>
     <string name="kb_till_open">The till is open.</string>
     <string name="kb_till_closed">Closed at %1$s by %2$s: counted %3$s (difference %4$s), %5$s to the safe, %6$s left in the drawer.</string>
-    <string name="kb_unclosed">The till of %1$s was never closed.</string>
+    <string name="kb_unclosed">The till of %1$s was not closed. No problem: “Open the till” takes that day over – what the till reckons was in the drawer above 85,00 € is booked as gone to the safe, 85,00 € stay as the float.</string>
+    <string name="kb_open_hint">One tap books %1$s as the float (what stayed in the drawer last night). Another amount in the drawer? Use “Count the float” instead.</string>
+    <string name="kb_opened">Till open.</string>
     <string name="kb_open_till">Open the till</string>
     <string name="kb_close_till">Close the till</string>
     <string name="kb_reopen_till">Reopen</string>

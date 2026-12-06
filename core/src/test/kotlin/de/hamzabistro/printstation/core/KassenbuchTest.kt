@@ -174,6 +174,32 @@ class KassenbuchTest {
     }
 
     @Test
+    fun `opens in one tap through cash_book_open`() = runBlocking<Unit> {
+        test.token("access-1", "refresh-1")
+        test.reply(
+            200,
+            """{"day":"2026-12-06","opening":412.3,"transit_out":-327.3,"expected":85,"opened":true,"require_open":true,""" +
+                """"closed":null,"carry":90,"unclosed":null,"entries":[]}""",
+        )
+        val got = backend.open("o-1")
+        test.server.takeRequest()
+        val sent = test.server.takeRequest()
+        assertEquals("/rest/v1/rpc/cash_book_open", sent.url.encodedPath)
+        val body = json.parseToJsonElement(sent.body!!.utf8()).jsonObject
+        assertEquals("o-1", body["p_id"]!!.jsonPrimitive.content)
+        assertEquals("device-0001", body["p_device"]!!.jsonObject["id"]!!.jsonPrimitive.content)
+        assertEquals(true, got.opened)
+        assertEquals(85.0, got.expected)
+        assertNull(got.unclosed)
+
+        test.reply(404, """{"code":"PGRST202","message":"Could not find the function"}""")
+        assertEquals(
+            Kassenbuch.ONE_TAP_OPEN_MIGRATION,
+            assertFailsWith<NeedsServerUpdateException> { backend.open("o-2") }.migration,
+        )
+    }
+
+    @Test
     fun `reads the drawer from cash_up`() = runBlocking<Unit> {
         test.token("access-1", "refresh-1")
         test.reply(200, cashUpBody)
