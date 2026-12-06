@@ -8,6 +8,7 @@ import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasClickAction
@@ -221,7 +222,8 @@ class TillLayoutTest(private val device: TillDevice) {
     fun anInterruptedCardPaymentAsksToLookInSPosFirst() {
         show(f.at(TillStep.CARD).copy(cardInterrupted = true))
         assertWhole(hasText("Kartenzahlung unterbrochen", substring = true), "note")
-        assertWhole(hasText("In S-POS nachgesehen", substring = true) and hasClickAction(), "looked")
+        // The note is the question: the answer is one tap, no "nachgesehen" before it.
+        for (text in listOf("Abgelehnt", "Karte bezahlt")) compose.onNode(hasText(text, substring = true) and hasClickAction()).assertIsEnabled()
     }
 
     @Test
