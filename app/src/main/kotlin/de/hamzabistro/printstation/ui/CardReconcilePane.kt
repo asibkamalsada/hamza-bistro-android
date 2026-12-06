@@ -5,15 +5,20 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -32,6 +37,8 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import de.hamzabistro.printstation.PrintStationApp
 import de.hamzabistro.printstation.R
+import de.hamzabistro.printstation.core.AlarmPolicy
+import de.hamzabistro.printstation.core.CardCheckList
 import de.hamzabistro.printstation.core.CardHint
 import de.hamzabistro.printstation.core.CardHintKind
 import de.hamzabistro.printstation.core.CardLine
@@ -43,10 +50,13 @@ import de.hamzabistro.printstation.core.CardReportException
 import de.hamzabistro.printstation.core.CardTerminal
 import de.hamzabistro.printstation.core.CardTerminals
 import de.hamzabistro.printstation.core.CashUp
+import de.hamzabistro.printstation.core.CashUpOrder
 import de.hamzabistro.printstation.core.CashUpText
 import de.hamzabistro.printstation.core.CounterSales
 import de.hamzabistro.printstation.core.Kassenbuch
+import de.hamzabistro.printstation.core.PaymentMethod
 import java.time.LocalDate
+import java.time.format.DateTimeFormatter
 import java.util.UUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -76,6 +86,8 @@ fun CardReconcileCard(day: LocalDate?, modifier: Modifier = Modifier) {
     val typed = remember(day) { mutableStateMapOf<Int, String>() }
     // One id per phone and amount, so a retry after no answer is the same report.
     val ids = remember(day) { mutableStateMapOf<Int, Pair<String, Double>>() }
+    // The phone whose Prüfliste is open.
+    var checking by remember(day) { mutableStateOf<Int?>(null) }
 
     suspend fun load() {
         try {
@@ -113,6 +125,7 @@ fun CardReconcileCard(day: LocalDate?, modifier: Modifier = Modifier) {
                             text = typed[id] ?: "",
                             busy = sending == id,
                             onText = { typed[id] = it },
+                            onCheck = { checking = id },
                             onSave = save@{
                                 val amount = Kassenbuch.parseEuro(typed[id] ?: "") ?: return@save
                                 val reportId = ids[id]?.takeIf { it.second == amount }?.first ?: UUID.randomUUID().toString()
@@ -135,6 +148,13 @@ fun CardReconcileCard(day: LocalDate?, modifier: Modifier = Modifier) {
                             },
                         )
                     }
+                    reconciliation.lines.firstOrNull { it.terminal.id == checking && !it.ok && it.report != null }?.let { line ->
+                        CheckListDialog(
+                            list = CardReconcile.checkList(sums, reconciliation, line),
+                            name = phoneName(context, names, line),
+                            onDismiss = { checking = null },
+                        )
+                    }
                     if (reconciliation.noPhone != 0L) {
                         Text(stringResource(R.string.card_reconcile_no_phone, CashUpText.euro(CounterSales.euros(reconciliation.noPhone))))
                     }
@@ -155,7 +175,15 @@ fun CardReconcileCard(day: LocalDate?, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun PhoneLine(line: CardLine, name: String, text: String, busy: Boolean, onText: (String) -> Unit, onSave: () -> Unit) {
+private fun PhoneLine(
+    line: CardLine,
+    name: String,
+    text: String,
+    busy: Boolean,
+    onText: (String) -> Unit,
+    onCheck: () -> Unit,
+    onSave: () -> Unit,
+) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(name, fontWeight = FontWeight.SemiBold)
         Text(stringResource(R.string.card_reconcile_booked, CashUpText.euro(CounterSales.euros(line.booked))))
@@ -166,6 +194,8 @@ private fun PhoneLine(line: CardLine, name: String, text: String, busy: Boolean,
                 stringResource(R.string.card_reconcile_reported, CashUpText.euro(CounterSales.euros(reported)), signedEuro(difference)),
                 color = if (difference == 0L) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
             )
+            // Off: the till's sales on this phone, to read beside S-POS → Transaktionen.
+            if (difference != 0L) OutlinedButton(onClick = onCheck) { Text(stringResource(R.string.card_check_open)) }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             val amount = Kassenbuch.parseEuro(text)
@@ -185,6 +215,64 @@ private fun PhoneLine(line: CardLine, name: String, text: String, busy: Boolean,
         }
     }
 }
+
+/**
+ * The Prüfliste of one phone that is off: in short, which sales to find in
+ * S-POS → Transaktionen. The hints' sales first, then every card sale the
+ * till booked on the phone in the order taken, then card sales with no phone.
+ */
+@Composable
+private fun CheckListDialog(list: CardCheckList, name: String, onDismiss: () -> Unit) {
+    val difference = list.line.difference ?: 0L
+    val amount = CashUpText.euro(CounterSales.euros(kotlin.math.abs(difference)))
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.card_check_title, name)) },
+        text = {
+            LazyColumn(Modifier.heightIn(max = 480.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                item {
+                    Text(
+                        stringResource(if (difference > 0) R.string.card_check_over else R.string.card_check_short, amount),
+                        style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier.padding(bottom = 8.dp),
+                    )
+                }
+                if (list.likely.isNotEmpty()) {
+                    item { CheckHeading(stringResource(R.string.card_check_likely)) }
+                    items(list.likely, key = { "likely-" + it.id }) { CheckRow(it, likely = true) }
+                }
+                item { CheckHeading(stringResource(R.string.card_check_on_phone, list.onPhone.size)) }
+                if (list.onPhone.isEmpty()) item { Text(stringResource(R.string.card_check_none), style = MaterialTheme.typography.bodySmall) }
+                items(list.onPhone, key = { "phone-" + it.id }) { CheckRow(it, likely = list.isLikely(it)) }
+                if (list.noPhone.isNotEmpty()) {
+                    item { CheckHeading(stringResource(R.string.card_check_no_phone, list.noPhone.size)) }
+                    items(list.noPhone, key = { "loose-" + it.id }) { CheckRow(it, likely = list.isLikely(it)) }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.reprint_close)) } },
+    )
+}
+
+@Composable
+private fun CheckHeading(text: String) {
+    Text(text, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 8.dp))
+}
+
+/** "18:42  #1234  25,00 €", a cash sale marked "Bar", a Storno negative. */
+@Composable
+private fun CheckRow(order: CashUpOrder, likely: Boolean) {
+    val color = if (likely) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
+    val weight = if (likely) FontWeight.SemiBold else null
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text(order.deliveredAt?.let { CHECK_CLOCK.format(it.atZone(AlarmPolicy.LEIPZIG)) } ?: "–", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text("#${order.orderNumber}", color = color, fontWeight = weight, modifier = Modifier.weight(1f))
+        if (order.paymentMethod == PaymentMethod.CASH) Text(stringResource(R.string.pay_cash), color = color)
+        Text(CashUpText.euro(CounterSales.euros(CardReconcile.shown(order))), color = color, fontWeight = weight)
+    }
+}
+
+private val CHECK_CLOCK: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm")
 
 @Composable
 private fun Summary(r: CardReconciliation) {

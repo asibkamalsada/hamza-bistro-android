@@ -1447,6 +1447,14 @@
     <string name="card_reconcile_missing">Noch nicht für jedes Telefon eine Summe eingetragen.</string>
     <string name="card_reconcile_off">S-POS und Kasse weichen um %1$s ab.</string>
     <string name="card_reconcile_no_block">Eine Differenz hält den Abschluss nicht auf. Die Ursache in S-POS unter Transaktionen suchen.</string>
+    <string name="card_check_open">Welche Buchungen prüfen?</string>
+    <string name="card_check_title">%1$s in S-POS prüfen</string>
+    <string name="card_check_over">S-POS zeigt %1$s mehr als die Kasse. In S-POS → Transaktionen neben dieser Liste durchgehen: Eine Zahlung, die dort steht und hier fehlt, wurde nicht in die Kasse getippt.</string>
+    <string name="card_check_short">S-POS zeigt %1$s weniger als die Kasse. Eine dieser Buchungen fehlt in S-POS: abgelehnt, doppelt gebucht oder auf einem anderen Handy.</string>
+    <string name="card_check_likely">Zuerst prüfen</string>
+    <string name="card_check_on_phone">Karte in der Kasse auf diesem Handy (%1$d)</string>
+    <string name="card_check_no_phone">Karte ohne Handy (%1$d)</string>
+    <string name="card_check_none">Keine.</string>
     <string name="card_reconcile_needs_update">Der Tagesabgleich kommt mit dem Server-Update (%1$s).</string>
     <string name="card_reconcile_bad_value">Nicht gespeichert: Betrag, Telefon oder Tag wird nicht angenommen.</string>
     <string name="card_reconcile_key_reused">Nicht gespeichert: den Betrag bitte neu eingeben.</string>

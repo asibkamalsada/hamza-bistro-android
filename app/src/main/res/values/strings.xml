@@ -1448,6 +1448,14 @@
     <string name="card_reconcile_missing">Not every phone has a total yet.</string>
     <string name="card_reconcile_off">S-POS and the till differ by %1$s.</string>
     <string name="card_reconcile_no_block">A difference does not stop the close. Find the cause in S-POS under Transaktionen.</string>
+    <string name="card_check_open">Which sales to check</string>
+    <string name="card_check_title">Check %1$s in S-POS</string>
+    <string name="card_check_over">S-POS shows %1$s more than the till. Go through S-POS → Transaktionen beside this list: a payment there that is not here was never typed into the till.</string>
+    <string name="card_check_short">S-POS shows %1$s less than the till. One of these sales is not in S-POS: declined, booked twice, or on another phone.</string>
+    <string name="card_check_likely">Check first</string>
+    <string name="card_check_on_phone">Card in the till on this phone (%1$d)</string>
+    <string name="card_check_no_phone">Card with no phone named (%1$d)</string>
+    <string name="card_check_none">None.</string>
     <string name="card_reconcile_needs_update">The card check comes with the server update (%1$s).</string>
     <string name="card_reconcile_bad_value">Not saved: the amount, the phone or the day is not accepted.</string>
     <string name="card_reconcile_key_reused">Not saved: type the amount again.</string>

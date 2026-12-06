@@ -90,6 +90,25 @@ enum class CardHintKind {
     SHORT,
 }
 
+/**
+ * What to look up in S-POS → Transaktionen for a phone that is off: the
+ * till's sales on it, so the two lists can be read side by side. A payment
+ * S-POS has and this list does not was never typed into the till; a sale
+ * here S-POS does not have was not charged.
+ */
+data class CardCheckList(
+    val line: CardLine,
+    /** The sales the hints name for this phone, cash ones included: to check first. */
+    val likely: List<CashUpOrder>,
+    /** Every card sale the till booked on the phone, Stornos too, in the order they were taken. */
+    val onPhone: List<CashUpOrder>,
+    /** Card sales with no phone named: any of them may be this phone's. */
+    val noPhone: List<CashUpOrder>,
+) {
+    /** Whether [order] is one the hints name. */
+    fun isLikely(order: CashUpOrder): Boolean = likely.any { it.id == order.id }
+}
+
 /** The whole Tagesabgleich of a day. */
 data class CardReconciliation(
     val day: String,
@@ -204,6 +223,27 @@ object CardReconcile {
         }
         return hints
     }
+
+    /**
+     * The Prüfliste of [line] in [r]: the sales its hints name, then all the
+     * till booked on the phone by card, then the card sales with no phone.
+     */
+    fun checkList(cashUp: CashUp, r: CardReconciliation, line: CardLine): CardCheckList {
+        val id = line.terminal.id
+        val all = orders(cashUp)
+        val likely = r.hints.filter { it.terminal == id || it.other == id }.flatMap { it.orders }.distinctBy { it.id }
+        fun taken(list: List<CashUpOrder>) = list.sortedBy { it.deliveredAt ?: Instant.MIN }
+        val card = all.filter { it.paymentMethod == PaymentMethod.CARD }
+        return CardCheckList(
+            line = line,
+            likely = taken(likely),
+            onPhone = taken(card.filter { id != null && it.cardTerminalId == id }),
+            noPhone = taken(card.filter { it.cardTerminalId == null }),
+        )
+    }
+
+    /** What S-POS shows for [order]: a card charge with its tip, a cash sale as its bill. In cents. */
+    fun shown(order: CashUpOrder): Long = if (order.paymentMethod == PaymentMethod.CARD) charge(order) else CounterSales.cents(order.total)
 
     fun body(id: String, day: LocalDate?, terminal: Int, reported: Double, device: CounterDevice): JsonObject =
         buildJsonObject {
