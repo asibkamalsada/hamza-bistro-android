@@ -9,6 +9,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -20,6 +21,10 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -39,6 +44,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -645,97 +651,143 @@ private fun Actions(
     }
 
     val scheduled = order.scheduledFor
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        when {
-            order.status == OrderStatus.NEW && scheduled != null ->
-                // A pre-order already has its time; the only question is whether it can be kept.
-                Button(onClick = { actions.acceptScheduled(order) }, modifier = Modifier.fillMaxWidth()) {
+    // One row: the step that moves it on, then ⋮ for the rest — late,
+    // not met, the ticket again, cancel. Wide on a tablet, nothing stacked.
+    val more: @Composable () -> Unit = {
+        MoreMenu(order, canPrint, packing, actions, onNoShow = { noShowAsking = true }, onCancel = { declining = true })
+    }
+    when {
+        order.status == OrderStatus.NEW && scheduled != null ->
+            // A pre-order already has its time; the only question is whether it can be kept.
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(onClick = { actions.acceptScheduled(order) }, modifier = Modifier.weight(1f)) {
                     Text(stringResource(R.string.accept_scheduled, Format.slot(context, scheduled)))
                 }
-            order.status == OrderStatus.NEW -> {
+                more()
+            }
+        order.status == OrderStatus.NEW ->
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(
                     stringResource(if (order.pickup) R.string.accept_pickup_in else R.string.accept_delivery_in),
                     style = MaterialTheme.typography.labelLarge,
                 )
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    // One tap accepts; the filled one is the estimate from the dishes and the ring.
-                    for (minutes in Eta.options(estimate, prefs.etaLadder)) {
-                        val label = stringResource(R.string.eta_button, minutes)
-                        if (minutes == estimate) {
-                            Button(onClick = { actions.accept(order, minutes) }) { Text(label) }
-                        } else {
-                            OutlinedButton(onClick = { actions.accept(order, minutes) }) { Text(label) }
-                        }
-                    }
-                }
-            }
-            Payment.asks(order) -> {
-                // Delivered and paid in one tap: "Bar" or "Karte", for the
-                // Kassensturz. The undo window takes back the wrong one.
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        stringResource(if (order.pickup) R.string.step_collected_paid else R.string.step_delivered_paid),
-                        style = MaterialTheme.typography.labelLarge,
-                    )
-                    // "Karte" names the S-POS phone: one tap on this device's usual one.
-                    val cardChoice by actions.cardChoice.collectAsState()
-                    for (method in PaymentMethod.DOOR) {
-                        if (method == PaymentMethod.CARD) {
-                            CardButton(cardChoice, order.total, Modifier.weight(1f)) { terminal, tip -> actions.deliverByCard(order, terminal, tip) }
-                        } else {
-                            Button(onClick = { actions.deliver(order, method) }, modifier = Modifier.weight(1f)) {
-                                Text(paymentLabel(context, method))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.weight(1f)) {
+                        // One tap accepts; the filled one is the estimate from the dishes and the ring.
+                        for (minutes in Eta.options(estimate, prefs.etaLadder)) {
+                            val label = stringResource(R.string.eta_button, minutes)
+                            if (minutes == estimate) {
+                                Button(onClick = { actions.accept(order, minutes) }) { Text(label) }
+                            } else {
+                                OutlinedButton(onClick = { actions.accept(order, minutes) }) { Text(label) }
                             }
                         }
                     }
+                    more()
                 }
-                DelayButtons(order, actions)
             }
-            else -> {
-                // "Fertig" first, filled, while the bag is not packed; "Losfahren"
-                // stays, outlined — a shop where the cook rides skips "Fertig".
+        Payment.asks(order) ->
+            // Delivered and paid in one tap: "Bar" or "Karte", for the
+            // Kassensturz. The undo window takes back the wrong one.
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    stringResource(if (order.pickup) R.string.step_collected_paid else R.string.step_delivered_paid),
+                    style = MaterialTheme.typography.labelLarge,
+                )
+                // "Karte" names the S-POS phone: one tap on this device's usual one.
+                val cardChoice by actions.cardChoice.collectAsState()
+                for (method in PaymentMethod.DOOR) {
+                    if (method == PaymentMethod.CARD) {
+                        CardButton(cardChoice, order.total, Modifier.weight(1f)) { terminal, tip -> actions.deliverByCard(order, terminal, tip) }
+                    } else {
+                        Button(onClick = { actions.deliver(order, method) }, modifier = Modifier.weight(1f)) {
+                            Text(paymentLabel(context, method))
+                        }
+                    }
+                }
+                more()
+            }
+        else ->
+            // "Fertig" first, filled, while the bag is not packed; "Losfahren"
+            // beside it, outlined — a shop where the cook rides skips "Fertig".
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 val canPack = packing && StaffQueue.canPack(order)
                 if (canPack) {
-                    Button(onClick = { actions.pack(order) }, modifier = Modifier.fillMaxWidth()) {
+                    Button(onClick = { actions.pack(order) }, modifier = Modifier.weight(1f)) {
                         Text(stepLabel(context, order, OrderStep.Pack))
                     }
                 }
                 val next = stepLabel(context, order, if (order.status == OrderStatus.CONFIRMED) OrderStep.Out else OrderStep.Done())
                 if (canPack) {
-                    OutlinedButton(onClick = { actions.moveOn(order) }, modifier = Modifier.fillMaxWidth()) { Text(next) }
+                    OutlinedButton(onClick = { actions.moveOn(order) }, modifier = Modifier.weight(1f)) { Text(next) }
                 } else {
-                    Button(onClick = { actions.moveOn(order) }, modifier = Modifier.fillMaxWidth()) { Text(next) }
+                    Button(onClick = { actions.moveOn(order) }, modifier = Modifier.weight(1f)) { Text(next) }
                 }
-                if (packing && StaffQueue.isPacked(order)) {
-                    TextButton(onClick = { actions.unpack(order) }) { Text(stepLabel(context, order, OrderStep.Unpack)) }
-                }
-                DelayButtons(order, actions)
+                more()
             }
-        }
-        if (NoShows.canMark(order)) NoShowButton { noShowAsking = true }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (canPrint) TextButton(onClick = { actions.print(order) }) { Text(stringResource(R.string.print_ticket)) }
-            TextButton(
-                onClick = { declining = true },
-                colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
-            ) {
-                Text(stringResource(if (order.status == OrderStatus.NEW) R.string.decline else R.string.cancel_later))
-            }
-        }
     }
 }
 
-/** "+5 Min.", "+10 Min.": the kitchen or the driver is behind — say so before the customer has to ring and ask. */
-@OptIn(ExperimentalLayoutApi::class)
+/**
+ * ⋮ beside an order's main step: "+5 Min.", "Nicht angetroffen", "Doch nicht
+ * fertig", "Bon drucken" and "Ablehnen"/"Stornieren" — each still a tap,
+ * none in the way of the one that moves the order on.
+ */
 @Composable
-private fun DelayButtons(order: StaffOrder, actions: OrderActions) {
-    val steps = StaffQueue.DELAY_STEPS.filter { StaffQueue.canDelay(order, it) }
-    if (steps.isEmpty()) return
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        for (minutes in steps) {
-            OutlinedButton(onClick = { actions.delay(order, minutes) }) {
-                Text(stringResource(R.string.delay_button, minutes))
+private fun MoreMenu(
+    order: StaffOrder,
+    canPrint: Boolean,
+    packing: Boolean,
+    actions: OrderActions,
+    onNoShow: () -> Unit,
+    onCancel: () -> Unit,
+) {
+    val context = LocalContext.current
+    var open by remember(order.id) { mutableStateOf(false) }
+    Box {
+        IconButton(onClick = { open = true }) {
+            Icon(painterResource(R.drawable.ic_more_vert), contentDescription = stringResource(R.string.order_more))
+        }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            fun pick(then: () -> Unit) {
+                open = false
+                then()
             }
+            if (order.status != OrderStatus.NEW) {
+                for (minutes in StaffQueue.DELAY_STEPS.filter { StaffQueue.canDelay(order, it) }) {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.delay_button, minutes)) },
+                        onClick = { pick { actions.delay(order, minutes) } },
+                    )
+                }
+            }
+            if (packing && StaffQueue.isPacked(order)) {
+                DropdownMenuItem(
+                    text = { Text(stepLabel(context, order, OrderStep.Unpack)) },
+                    onClick = { pick { actions.unpack(order) } },
+                )
+            }
+            if (NoShows.canMark(order)) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.no_show), color = MaterialTheme.colorScheme.error) },
+                    onClick = { pick(onNoShow) },
+                )
+            }
+            if (canPrint) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.print_ticket)) },
+                    onClick = { pick { actions.print(order) } },
+                )
+            }
+            DropdownMenuItem(
+                text = {
+                    Text(
+                        stringResource(if (order.status == OrderStatus.NEW) R.string.decline else R.string.cancel_later),
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                },
+                onClick = { pick(onCancel) },
+            )
         }
     }
 }

@@ -227,6 +227,7 @@
     <string name="delay_all_failed">Verschieben hat nicht geklappt: %1$s</string>
     <string name="undo">Rückgängig</string>
     <string name="print_ticket">Bon drucken</string>
+    <string name="order_more">Mehr zu dieser Bestellung</string>
 
     <!-- Settings -->
     <string name="section_shift">Schicht</string>
