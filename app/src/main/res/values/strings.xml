@@ -227,6 +227,7 @@
     <string name="delay_all_failed">Could not delay: %1$s</string>
     <string name="undo">Undo</string>
     <string name="print_ticket">Print ticket</string>
+    <string name="order_more">More for this order</string>
 
     <!-- Settings -->
     <string name="section_shift">Shift</string>
