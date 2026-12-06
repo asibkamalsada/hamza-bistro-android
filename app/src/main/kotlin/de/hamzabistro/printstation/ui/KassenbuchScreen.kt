@@ -32,6 +32,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -51,6 +52,7 @@ import de.hamzabistro.printstation.core.CashBookKind
 import de.hamzabistro.printstation.core.CashBookPlace
 import de.hamzabistro.printstation.core.CashDrawer
 import de.hamzabistro.printstation.core.CashUp
+import de.hamzabistro.printstation.core.CashUpSums
 import de.hamzabistro.printstation.core.CashUpText
 import de.hamzabistro.printstation.core.Kassenausfall
 import de.hamzabistro.printstation.core.Kassenbuch
@@ -586,6 +588,35 @@ private fun EntryRow(entry: CashBookEntry) {
     }
 }
 
+/** From this screen width on (dp), the day's takings stand at the top right instead of in a card. */
+private const val TAKINGS_WIDE_DP = 600
+
+/**
+ * The day's takings at a glance: the total big, below it small what came in
+ * cash, online and by card (and unknown, when any). The same sums as the
+ * Kassensturz below; cash is after the card tips, card with them.
+ */
+@Composable
+private fun Takings(sums: CashUpSums, isToday: Boolean, day: LocalDate, alignEnd: Boolean) {
+    val align = if (alignEnd) Alignment.End else Alignment.Start
+    Column(horizontalAlignment = align) {
+        Text(
+            if (isToday) stringResource(R.string.kb_takings_today) else stringResource(R.string.kb_takings_day, DAY.format(day)),
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Text(CashUpText.euro(sums.total), style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Bold)
+        val parts =
+            buildList {
+                add(stringResource(R.string.pay_cash) + " " + CashUpText.euro(sums.cash))
+                add(stringResource(R.string.pay_online) + " " + CashUpText.euro(sums.online))
+                add(stringResource(R.string.pay_card) + " " + CashUpText.euro(sums.card))
+                if (sums.unknown != 0.0) add(stringResource(R.string.pay_unknown) + " " + CashUpText.euro(sums.unknown))
+            }
+        Text(parts.joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
 /** A section's heading: "Kassensturz – Fahrer", "In der Lade". */
 @Composable
 private fun SectionTitle(text: String) {
@@ -634,12 +665,33 @@ fun KassenbuchScreen(navigation: @Composable () -> Unit, onOpen: (StaffScreen) -
             )
         },
     ) { padding ->
+        val wide = LocalConfiguration.current.screenWidthDp >= TAKINGS_WIDE_DP
         LazyColumn(
             modifier = Modifier.fillMaxSize().padding(padding).padding(horizontal = 12.dp),
             contentPadding = PaddingValues(vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            state.day?.let { day -> item(key = "day") { DayPicker(day, state.today ?: model.today(), model::showDay) } }
+            // The day, and what the till took on it: on a tablet big at the top right, on a phone a card below.
+            val takings = state.cashUp?.takeIf { it.totals.count > 0 }
+            state.day?.let { day ->
+                item(key = "day") {
+                    if (wide && takings != null) {
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                            Box(Modifier.weight(1f)) { DayPicker(day, state.today ?: model.today(), model::showDay) }
+                            Takings(takings.totals, isToday = state.isToday, day = day, alignEnd = true)
+                        }
+                    } else {
+                        DayPicker(day, state.today ?: model.today(), model::showDay)
+                    }
+                }
+            }
+            if (!wide && takings != null) {
+                item(key = "takings") {
+                    Card(Modifier.fillMaxWidth()) {
+                        Box(Modifier.padding(12.dp)) { Takings(takings.totals, isToday = state.isToday, day = takings.date, alignEnd = false) }
+                    }
+                }
+            }
             item(key = "intro") {
                 Text(stringResource(R.string.kb_intro), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }

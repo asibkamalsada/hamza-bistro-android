@@ -423,6 +423,8 @@
     <!-- Kassen-Nachschau (hamza-bistro-web K7): the files a tax inspection is handed. -->
     <string name="kb_title">Kassenbuch</string>
     <string name="kb_section_cash_up">Kassensturz – Fahrer und Karte</string>
+    <string name="kb_takings_today">Kasse heute</string>
+    <string name="kb_takings_day">Kasse %1$s</string>
     <string name="kb_section_drawer">In der Lade</string>
     <string name="kb_day_not_closed">An diesem Tag wurde die Kasse nicht von Hand geschlossen.</string>
     <string name="kb_close_cash_up">Bar laut Kassensturz: %1$s. Was ein Fahrer noch bei sich hat, vor dem Zählen in die Lade.</string>
