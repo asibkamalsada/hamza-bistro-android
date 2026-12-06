@@ -47,16 +47,7 @@ internal fun CardChargedDialog(total: Double, onBook: (tip: Double?) -> Unit, on
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(stringResource(R.string.card_charged_bill, CashUpText.euro(total)))
                 Text(stringResource(R.string.card_charged_only_success), style = MaterialTheme.typography.bodySmall)
-                OutlinedTextField(
-                    value = charged,
-                    onValueChange = { charged = it.take(9) },
-                    label = { Text(stringResource(R.string.card_charged_field)) },
-                    singleLine = true,
-                    isError = !CardCheck.bookable(check),
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    supportingText = { Text(chargeText(check)) },
-                    modifier = Modifier.fillMaxWidth(),
-                )
+                CardChargedField(charged, check) { charged = it }
             }
         },
         confirmButton = {
@@ -65,6 +56,25 @@ internal fun CardChargedDialog(total: Double, onBook: (tip: Double?) -> Unit, on
             }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel_back)) } },
+    )
+}
+
+/**
+ * The "In S-POS abgebucht" field: [charged] as typed, [check] what it means
+ * against the bill. In the dialog at the door, and right on the Kasse's card
+ * page, where "Karte bezahlt" books with it in one tap.
+ */
+@Composable
+internal fun CardChargedField(charged: String, check: CardCharge, modifier: Modifier = Modifier, onChange: (String) -> Unit) {
+    OutlinedTextField(
+        value = charged,
+        onValueChange = { onChange(it.take(9)) },
+        label = { Text(stringResource(R.string.card_charged_field)) },
+        singleLine = true,
+        isError = !CardCheck.bookable(check),
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+        supportingText = { Text(chargeText(check)) },
+        modifier = modifier.fillMaxWidth(),
     )
 }
 

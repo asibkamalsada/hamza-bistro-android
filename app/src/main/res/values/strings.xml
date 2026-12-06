@@ -1240,8 +1240,8 @@
     <string name="till_exact">Exact</string>
     <string name="till_given">Given</string>
     <string name="till_cash_paid">✓ Paid in cash</string>
-    <string name="till_card_title">Type this amount into the card app</string>
-    <string name="till_card_text">Tap “Card paid” only once the card app says that it was paid. Not sure? Check there first.</string>
+    <string name="till_card_title">Type this amount into S-POS</string>
+    <string name="till_card_text">Tap “Card paid” only once S-POS shows “Zahlung erfolgreich”. With a tip, change the charged amount below.</string>
     <string name="till_card_paid">✓ Card paid</string>
     <string name="till_card_declined">✕ Declined</string>
     <string name="till_paid">✓ Paid · %1$s</string>
