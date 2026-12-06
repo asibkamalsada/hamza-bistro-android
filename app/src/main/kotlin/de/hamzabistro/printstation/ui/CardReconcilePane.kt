@@ -148,7 +148,7 @@ fun CardReconcileCard(day: LocalDate?, modifier: Modifier = Modifier) {
                             },
                         )
                     }
-                    reconciliation.lines.firstOrNull { it.terminal.id == checking && !it.ok && it.report != null }?.let { line ->
+                    reconciliation.lines.firstOrNull { it.terminal.id == checking }?.let { line ->
                         CheckListDialog(
                             list = CardReconcile.checkList(sums, reconciliation, line),
                             name = phoneName(context, names, line),
@@ -194,9 +194,9 @@ private fun PhoneLine(
                 stringResource(R.string.card_reconcile_reported, CashUpText.euro(CounterSales.euros(reported)), signedEuro(difference)),
                 color = if (difference == 0L) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
             )
-            // Off: the till's sales on this phone, to read beside S-POS → Transaktionen.
-            if (difference != 0L) OutlinedButton(onClick = onCheck) { Text(stringResource(R.string.card_check_open)) }
         }
+        // Always there: the till's sales on this phone, to read beside S-POS → Transaktionen, with or without a total typed.
+        OutlinedButton(onClick = onCheck) { Text(stringResource(R.string.card_check_open)) }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             val amount = Kassenbuch.parseEuro(text)
             OutlinedTextField(
@@ -217,14 +217,15 @@ private fun PhoneLine(
 }
 
 /**
- * The Prüfliste of one phone that is off: in short, which sales to find in
+ * The Prüfliste of one phone, off or not, with or without its S-POS total typed: in short, which sales to find in
  * S-POS → Transaktionen. The hints' sales first, then every card sale the
  * till booked on the phone in the order taken, then card sales with no phone.
  */
 @Composable
 private fun CheckListDialog(list: CardCheckList, name: String, onDismiss: () -> Unit) {
-    val difference = list.line.difference ?: 0L
-    val amount = CashUpText.euro(CounterSales.euros(kotlin.math.abs(difference)))
+    // Null while no S-POS total is typed: the list alone, to hold against S-POS by eye.
+    val difference = list.line.difference
+    val amount = CashUpText.euro(CounterSales.euros(kotlin.math.abs(difference ?: 0L)))
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.card_check_title, name)) },
@@ -232,7 +233,11 @@ private fun CheckListDialog(list: CardCheckList, name: String, onDismiss: () -> 
             LazyColumn(Modifier.heightIn(max = 480.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 item {
                     Text(
-                        stringResource(if (difference > 0) R.string.card_check_over else R.string.card_check_short, amount),
+                        when {
+                            difference == null || difference == 0L -> stringResource(R.string.card_check_compare)
+                            difference > 0 -> stringResource(R.string.card_check_over, amount)
+                            else -> stringResource(R.string.card_check_short, amount)
+                        },
                         style = MaterialTheme.typography.bodyMedium,
                         modifier = Modifier.padding(bottom = 8.dp),
                     )

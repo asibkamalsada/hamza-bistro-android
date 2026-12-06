@@ -1450,6 +1450,7 @@
     <string name="card_reconcile_no_block">A difference does not stop the close. Find the cause in S-POS under Transaktionen.</string>
     <string name="card_check_open">Which sales to check</string>
     <string name="card_check_title">Check %1$s in S-POS</string>
+    <string name="card_check_compare">Card sales the till booked on this phone. Go through S-POS → Transaktionen beside it: a payment there that is not here was never typed into the till; one here that is not there was not charged.</string>
     <string name="card_check_over">S-POS shows %1$s more than the till. Go through S-POS → Transaktionen beside this list: a payment there that is not here was never typed into the till.</string>
     <string name="card_check_short">S-POS shows %1$s less than the till. One of these sales is not in S-POS: declined, booked twice, or on another phone.</string>
     <string name="card_check_likely">Check first</string>

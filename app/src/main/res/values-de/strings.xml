@@ -1449,6 +1449,7 @@
     <string name="card_reconcile_no_block">Eine Differenz hält den Abschluss nicht auf. Die Ursache in S-POS unter Transaktionen suchen.</string>
     <string name="card_check_open">Welche Buchungen prüfen?</string>
     <string name="card_check_title">%1$s in S-POS prüfen</string>
+    <string name="card_check_compare">Die Kartenbuchungen der Kasse auf diesem Handy. In S-POS → Transaktionen daneben durchgehen: Eine Zahlung, die dort steht und hier fehlt, wurde nicht in die Kasse getippt; eine, die hier steht und dort fehlt, wurde nicht abgebucht.</string>
     <string name="card_check_over">S-POS zeigt %1$s mehr als die Kasse. In S-POS → Transaktionen neben dieser Liste durchgehen: Eine Zahlung, die dort steht und hier fehlt, wurde nicht in die Kasse getippt.</string>
     <string name="card_check_short">S-POS zeigt %1$s weniger als die Kasse. Eine dieser Buchungen fehlt in S-POS: abgelehnt, doppelt gebucht oder auf einem anderen Handy.</string>
     <string name="card_check_likely">Zuerst prüfen</string>
