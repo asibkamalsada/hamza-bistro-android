@@ -665,13 +665,13 @@ fun KassenbuchScreen(navigation: @Composable () -> Unit, onOpen: (StaffScreen) -
             )
         },
     ) { padding ->
+        val wide = LocalConfiguration.current.screenWidthDp >= TAKINGS_WIDE_DP
         LazyColumn(
             modifier = Modifier.fillMaxSize().padding(padding).padding(horizontal = 12.dp),
             contentPadding = PaddingValues(vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             // The day, and what the till took on it: on a tablet big at the top right, on a phone a card below.
-            val wide = LocalConfiguration.current.screenWidthDp >= TAKINGS_WIDE_DP
             val takings = state.cashUp?.takeIf { it.totals.count > 0 }
             state.day?.let { day ->
                 item(key = "day") {
