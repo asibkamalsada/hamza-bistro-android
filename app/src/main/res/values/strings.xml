@@ -424,6 +424,8 @@
     <!-- Kassen-Nachschau (hamza-bistro-web K7): the files a tax inspection is handed. -->
     <string name="kb_title">Cash book</string>
     <string name="kb_section_cash_up">Cash-up – drivers and card</string>
+    <string name="kb_takings_today">Takings today</string>
+    <string name="kb_takings_day">Takings %1$s</string>
     <string name="kb_section_drawer">In the drawer</string>
     <string name="kb_day_not_closed">The till was not closed by hand on this day.</string>
     <string name="kb_close_cash_up">Cash by the cash-up: %1$s. Whatever a driver still holds goes into the drawer before counting.</string>
