@@ -205,6 +205,41 @@ class CardReconcileTest {
     }
 
     @Test
+    fun `the Pruefliste of a phone over with nothing matching lists its card sales in order, and the ones with no phone`() {
+        // A 17,00 € payment on S-POS nobody typed into the till.
+        val late = order(23.4, PaymentMethod.CARD, 1, tip = 1.6).copy(deliveredAt = Instant.ofEpochSecond(200))
+        val early = order(12.0, PaymentMethod.CARD, 1).copy(deliveredAt = Instant.ofEpochSecond(100))
+        val other = order(9.0, PaymentMethod.CARD, 2)
+        val loose = order(5.0, PaymentMethod.CARD, null)
+        val cash = order(17.5, PaymentMethod.CASH)
+        val up = cashUp(listOf(phone(1, 37.0, 1.6), phone(2, 9.0), phone(null, 5.0)), listOf(late, early, other, loose, cash))
+        val r = CardReconcile.of(up, listOf(report(1, 54.0), report(2, 9.0)))
+        val list = CardReconcile.checkList(up, r, r.lines[0])
+        assertEquals(1700, list.line.difference)
+        assertTrue(list.likely.isEmpty())
+        assertEquals(listOf(early, late), list.onPhone)
+        assertEquals(listOf(loose), list.noPhone)
+        assertEquals(2500, CardReconcile.shown(late))
+    }
+
+    @Test
+    fun `the Pruefliste puts first what the hints name, on either phone of a wrong-phone pair`() {
+        val sale = order(30.0, PaymentMethod.CARD, 1)
+        val up = cashUp(listOf(phone(1, 30.0), phone(2, 0.0)), listOf(sale))
+        val r = CardReconcile.of(up, listOf(report(1, 0.0), report(2, 30.0)))
+        for (line in r.lines) {
+            val list = CardReconcile.checkList(up, r, line)
+            assertEquals(listOf(sale), list.likely)
+            assertTrue(list.isLikely(sale))
+        }
+        val cash = order(9.5, PaymentMethod.CASH)
+        val up2 = cashUp(listOf(phone(1, 0.0)), listOf(cash))
+        val r2 = CardReconcile.of(up2, listOf(report(1, 9.5)))
+        assertEquals(listOf(cash), CardReconcile.checkList(up2, r2, r2.lines.single()).likely)
+        assertEquals(950, CardReconcile.shown(cash))
+    }
+
+    @Test
     fun `F12 a wrong tip is a phone off by the difference`() {
         // 2,00 € tip booked, S-POS charged 1,00 € on top.
         val up = cashUp(listOf(phone(1, 22.0, 2.0)), listOf(order(20.0, PaymentMethod.CARD, 1, tip = 2.0)))
