@@ -404,8 +404,6 @@ class TillTest {
         restarted.resume(found)
         assertEquals(TillStep.CARD, restarted.state.value.step, "the card may have gone through")
         assertTrue(restarted.state.value.open.isEmpty())
-        // Looked up in S-POS first (#111), then booked.
-        restarted.cardChecked()
         restarted.cardPaid()
         assertEquals(TillStep.DONE, restarted.state.value.step)
 
@@ -610,22 +608,23 @@ class TillTest {
     }
 
     @Test
-    fun `an interrupted card payment is neither booked nor declined until S-POS was looked at`() = runTest {
+    fun `an interrupted card payment is booked or declined straight away, the note says to look in S-POS first`() = runTest {
         rungUp()
         till.chooseCard()
         val restarted = Till(fake, newId = { "other" })
         restarted.refresh()
         restarted.resume(restarted.state.value.open.single())
         assertTrue(restarted.state.value.cardInterrupted)
-
-        restarted.cardPaid()
         restarted.cardDeclined()
-        assertEquals(TillStep.CARD, restarted.state.value.step, "nothing happens before S-POS was looked at")
-        assertTrue(restarted.state.value.cardInterrupted)
-
-        restarted.cardChecked()
+        assertEquals(TillStep.PAY, restarted.state.value.step, "not in S-POS: back to the choice")
         assertFalse(restarted.state.value.cardInterrupted)
-        restarted.cardPaid()
-        assertTrue(restarted.state.value.step != TillStep.CARD, "booked once looked at")
+
+        val again = Till(fake, newId = { "third" })
+        restarted.chooseCard()
+        again.refresh()
+        again.resume(again.state.value.open.single())
+        assertTrue(again.state.value.cardInterrupted)
+        again.cardPaid()
+        assertEquals(TillStep.DONE, again.state.value.step, "in S-POS: booked in one tap")
     }
 }

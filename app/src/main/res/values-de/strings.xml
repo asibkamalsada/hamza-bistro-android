@@ -1468,5 +1468,4 @@
     <string name="card_charged_short">Es fehlen %1$s: zweite Zahlung in S-POS über den Rest, dann die Summe beider eintragen.</string>
     <string name="card_charged_too_much">Mehr als Betrag plus %1$s Trinkgeld: in S-POS stornieren und neu abbuchen.</string>
     <string name="till_card_interrupted">Kartenzahlung unterbrochen: erst in S-POS unter Transaktionen nachsehen. \"Karte bezahlt\" nur, wenn sie dort ist, \"Abgelehnt\" nur, wenn nicht.</string>
-    <string name="till_card_checked">In S-POS nachgesehen</string>
 </resources>

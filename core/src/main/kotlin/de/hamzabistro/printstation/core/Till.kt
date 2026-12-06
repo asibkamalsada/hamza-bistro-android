@@ -257,15 +257,7 @@ class Till(
 
     /** "Abgelehnt": nothing was booked; cash, the card again, or no sale. */
     suspend fun cardDeclined() {
-        if (_state.value.step == TillStep.CARD && !_state.value.cardInterrupted) leaveCard(declined = true)
-    }
-
-    /**
-     * "In S-POS nachgesehen": after an interrupted card payment, S-POS's
-     * Transaktionen were looked at; only now can it be booked or declined.
-     */
-    fun cardChecked() {
-        if (_state.value.step == TillStep.CARD) _state.update { it.copy(cardInterrupted = false) }
+        if (_state.value.step == TillStep.CARD) leaveCard(declined = true)
     }
 
     private suspend fun leaveCard(declined: Boolean) {
@@ -285,7 +277,7 @@ class Till(
      * [tip] on top of the bill when the customer gave one (20261128110000).
      */
     suspend fun cardPaid(terminal: CardTerminal? = null, tip: Double? = null) {
-        if (_state.value.step == TillStep.CARD && !_state.value.cardInterrupted) pay(CounterPayment.CARD, terminal?.id, tip)
+        if (_state.value.step == TillStep.CARD) pay(CounterPayment.CARD, terminal?.id, tip)
     }
 
     private suspend fun pay(method: CounterPayment, cardTerminal: Int? = null, tip: Double? = null) {

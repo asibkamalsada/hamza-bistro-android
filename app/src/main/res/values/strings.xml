@@ -1469,5 +1469,4 @@
     <string name="card_charged_short">%1$s missing: take a second payment in S-POS for the rest, then type the sum of both.</string>
     <string name="card_charged_too_much">More than the bill plus %1$s tip: cancel it in S-POS and charge again.</string>
     <string name="till_card_interrupted">Card payment interrupted: first check S-POS under Transaktionen. \"Karte bezahlt\" only if it is there, \"Abgelehnt\" only if it is not.</string>
-    <string name="till_card_checked">Checked in S-POS</string>
 </resources>

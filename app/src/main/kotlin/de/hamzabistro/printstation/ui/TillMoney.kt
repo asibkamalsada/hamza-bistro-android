@@ -408,7 +408,8 @@ internal fun TillCardPane(state: TillState, sale: CounterSale, model: TillAction
     // refused: none hides a missing amount, and nothing is asked twice.
     var charged by rememberSaveable(sale.id, sale.total) { mutableStateOf(CardCheck.start(sale.total, null)) }
     val check = CardCheck.of(charged, sale.total)
-    // A card payment found again after the app stopped: S-POS is looked at first.
+    // A card payment found again after the app stopped: the note says to look
+    // in S-POS first, and "Karte bezahlt" or "Abgelehnt" is the answer.
     val interrupted = state.cardInterrupted
     TillPage(
         state,
@@ -418,7 +419,7 @@ internal fun TillCardPane(state: TillState, sale: CounterSale, model: TillAction
                 stringResource(R.string.till_card_declined),
                 model::cardDeclined,
                 Modifier.weight(1f),
-                !state.busy && !interrupted,
+                !state.busy,
                 TillTone.NO,
                 height = 88.dp,
                 size = 20.sp,
@@ -428,7 +429,7 @@ internal fun TillCardPane(state: TillState, sale: CounterSale, model: TillAction
                 stringResource(R.string.till_card_paid),
                 { if (CardCheck.bookable(check)) model.cardPaidOn(picked, CardCheck.tip(check)) },
                 Modifier.weight(1f),
-                !state.busy && !interrupted && (offered.isEmpty() || picked != null) && CardCheck.bookable(check),
+                !state.busy && (offered.isEmpty() || picked != null) && CardCheck.bookable(check),
                 height = 88.dp,
                 size = 20.sp,
             )
@@ -436,19 +437,7 @@ internal fun TillCardPane(state: TillState, sale: CounterSale, model: TillAction
     ) {
         TillColumn(Modifier.fillMaxSize()) {
             TillAmount(stringResource(R.string.till_card_title), sale.total, size = 72.sp)
-            if (interrupted) {
-                TillNote(stringResource(R.string.till_card_interrupted))
-                TillButton(
-                    stringResource(R.string.till_card_checked),
-                    model::cardChecked,
-                    Modifier.fillMaxWidth(),
-                    !state.busy,
-                    height = 64.dp,
-                    size = 18.sp,
-                )
-            } else {
-                TillNote(stringResource(R.string.till_card_text))
-            }
+            TillNote(stringResource(if (interrupted) R.string.till_card_interrupted else R.string.till_card_text))
             CardChargedField(charged, check, Modifier.widthIn(max = 360.dp)) { charged = it }
             if (offered.isNotEmpty()) {
                 TillNote(stringResource(R.string.card_terminal_pick))
