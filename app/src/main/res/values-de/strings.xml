@@ -477,10 +477,12 @@
     <string name="kb_error_closed">Die Kasse ist für heute geschlossen</string>
     <string name="kb_error_sales_open">Ein Thekenverkauf ist noch offen: erst abschließen oder abbrechen</string>
     <string name="kb_error_not_closed">Die Kasse ist nicht geschlossen</string>
-    <string name="kb_till_not_open">Die Kasse ist heute nicht geöffnet: Anfangsbestand zählen, dann ist sie offen. Bis dahin nimmt die Theke keine Verkäufe an.</string>
+    <string name="kb_till_not_open">Die Kasse ist heute noch nicht geöffnet. Bis dahin nimmt die Theke keine Verkäufe an.</string>
     <string name="kb_till_open">Die Kasse ist geöffnet.</string>
     <string name="kb_till_closed">Geschlossen um %1$s von %2$s: gezählt %3$s (Differenz %4$s), %5$s in den Tresor, %6$s bleiben in der Kasse.</string>
-    <string name="kb_unclosed">Die Kasse vom %1$s wurde nicht geschlossen.</string>
+    <string name="kb_unclosed">Die Kasse vom %1$s wurde nicht geschlossen. Kein Problem: „Kasse öffnen“ übernimmt den Tag – was laut Kasse über 85,00 € in der Schublade war, wird als in den Tresor gebracht gebucht, 85,00 € bleiben als Anfangsbestand.</string>
+    <string name="kb_open_hint">Ein Tipp bucht %1$s als Anfangsbestand (was gestern Abend in der Kasse blieb). Liegt ein anderer Betrag drin: stattdessen „Anfangsbestand zählen“.</string>
+    <string name="kb_opened">Kasse geöffnet.</string>
     <string name="kb_open_till">Kasse öffnen</string>
     <string name="kb_close_till">Kasse schließen</string>
     <string name="kb_reopen_till">Wieder öffnen</string>

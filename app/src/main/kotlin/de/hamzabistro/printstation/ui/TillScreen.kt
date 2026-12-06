@@ -46,6 +46,7 @@ import de.hamzabistro.printstation.core.CounterError
 import de.hamzabistro.printstation.core.CounterSale
 import de.hamzabistro.printstation.core.CounterSales
 import de.hamzabistro.printstation.core.Kassenbuch
+import de.hamzabistro.printstation.core.NeedsServerUpdateException
 import de.hamzabistro.printstation.core.MorningOpen
 import de.hamzabistro.printstation.core.OrderMenu
 import de.hamzabistro.printstation.core.Till
@@ -254,15 +255,26 @@ class TillViewModel(application: Application) : AndroidViewModel(application), T
         viewModelScope.launch {
             val error =
                 try {
-                    val ours =
+                    // The database's one tap (20261206220000) books the same; on a
+                    // database before it, the two entries from here.
+                    val oneTap =
                         try {
-                            graph.kassenbuch.add(open, CashBookKind.OPENING, opening, null, null)
+                            graph.kassenbuch.open(open)
                             true
-                        } catch (e: CashBookException) {
-                            if (e.reason != CashBookError.OPENING_TWICE) throw e
+                        } catch (e: NeedsServerUpdateException) {
                             false
                         }
-                    if (ours && toSafe > 0) graph.kassenbuch.add(safe, CashBookKind.TRANSIT_OUT, toSafe, null, CashBookPlace.SAFE)
+                    if (!oneTap) {
+                        val ours =
+                            try {
+                                graph.kassenbuch.add(open, CashBookKind.OPENING, opening, null, null)
+                                true
+                            } catch (e: CashBookException) {
+                                if (e.reason != CashBookError.OPENING_TWICE) throw e
+                                false
+                            }
+                        if (ours && toSafe > 0) graph.kassenbuch.add(safe, CashBookKind.TRANSIT_OUT, toSafe, null, CashBookPlace.SAFE)
+                    }
                     null
                 } catch (e: CancellationException) {
                     throw e

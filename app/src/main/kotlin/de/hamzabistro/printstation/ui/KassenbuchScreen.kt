@@ -116,6 +116,8 @@ data class KassenbuchState(
     val toSafeTyped: Boolean = false,
     /** The close just went through. */
     val closedNow: Boolean = false,
+    /** "Kasse öffnen" just went through. */
+    val openedNow: Boolean = false,
 ) {
     val parsed: Double?
         get() = Kassenbuch.parseEuro(amount)
@@ -262,6 +264,26 @@ class KassenbuchViewModel(application: Application) : AndroidViewModel(applicati
         }
     }
 
+    /** Made per tap on "Kasse öffnen": a tap again after a lost answer is the same open. */
+    private var openId: String? = null
+
+    /** "Kasse öffnen" in one tap: the database books the float, and a day nobody closed. */
+    fun open() {
+        if (_state.value.busy) return
+        val id = openId ?: UUID.randomUUID().toString().also { openId = it }
+        _state.update { it.copy(busy = true, error = null, closedNow = false, booked = false) }
+        viewModelScope.launch {
+            var failed = false
+            val drawer =
+                attempt(app, { error -> failed = true; _state.update { it.copy(busy = false, error = error) } }) {
+                    backend.open(id)
+                }
+            if (failed || drawer == null) return@launch
+            openId = null
+            _state.update { it.copy(busy = false, drawer = drawer, kind = null, openedNow = true) }
+        }
+    }
+
     fun reopen() {
         if (_state.value.busy) return
         _state.update { it.copy(busy = true, error = null, closedNow = false) }
@@ -393,10 +415,6 @@ private fun TillCard(state: KassenbuchState, model: KassenbuchViewModel) {
         return
     }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        drawer.unclosed?.let { day ->
-            val name = runCatching { DAY.format(LocalDate.parse(day)) }.getOrDefault(day)
-            Text(stringResource(R.string.kb_unclosed, name), color = MaterialTheme.colorScheme.error)
-        }
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 val closed = drawer.closed
@@ -407,9 +425,19 @@ private fun TillCard(state: KassenbuchState, model: KassenbuchViewModel) {
                     }
                     drawer.opening == null -> {
                         Text(stringResource(R.string.kb_till_not_open))
-                        if (state.kind != CashBookKind.OPENING) {
-                            Button(onClick = { model.pick(CashBookKind.OPENING) }) { Text(stringResource(R.string.kb_open_till)) }
+                        // A day nobody closed is settled by the open (20261206220000): said here, not as an error.
+                        val unclosed = drawer.unclosed
+                        if (unclosed != null) {
+                            val name = runCatching { DAY.format(LocalDate.parse(unclosed)) }.getOrDefault(unclosed)
+                            Text(stringResource(R.string.kb_unclosed, name))
+                        } else {
+                            Text(
+                                stringResource(R.string.kb_open_hint, CashUpText.euro(Kassenbuch.floatSuggestion(drawer))),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
                         }
+                        Button(onClick = model::open, enabled = !state.busy) { Text(stringResource(R.string.kb_open_till)) }
                     }
                     else -> {
                         Text(stringResource(R.string.kb_till_open))
@@ -417,6 +445,7 @@ private fun TillCard(state: KassenbuchState, model: KassenbuchViewModel) {
                     }
                 }
                 if (state.closedNow) Text(stringResource(R.string.kb_closed))
+                if (state.openedNow) Text(stringResource(R.string.kb_opened))
             }
         }
         if (state.closing && Kassenbuch.canClose(drawer)) CloseForm(state, drawer, model)

@@ -209,6 +209,9 @@ object Kassenbuch {
     /** The server update that brought opening and closing the till. */
     const val OPEN_CLOSE_MIGRATION = "20261204100000_kasse_open_close"
 
+    /** The server update that made "Kasse öffnen" one tap, a day nobody closed included. */
+    const val ONE_TAP_OPEN_MIGRATION = "20261206220000_kasse_open_one_tap"
+
     /** What the drawer usually starts with (the owner, 28 November 2026). */
     const val USUAL_FLOAT = 85.0
 
@@ -372,6 +375,14 @@ interface KassenbuchBackend {
 
     /** Reopens today's closed till. */
     suspend fun reopen(): CashDrawer
+
+    /**
+     * "Kasse öffnen" in one tap (cash_book_open): the database books the float
+     * the last close left, or carries a day nobody closed over with all above
+     * the usual float to the safe. Opened already: nothing more. The same [id]
+     * again is the same open.
+     */
+    suspend fun open(id: String): CashDrawer
 }
 
 /**
@@ -421,12 +432,20 @@ class SupabaseKassenbuchBackend internal constructor(private val rest: SupabaseR
     override suspend fun reopen(): CashDrawer =
         drawerOf { rest.rpc("cash_book_reopen", buildJsonObject { put("p_device", device().toJson()) }) }
 
-    private suspend fun drawerOf(call: suspend () -> String): CashDrawer {
+    override suspend fun open(id: String): CashDrawer =
+        drawerOf(Kassenbuch.ONE_TAP_OPEN_MIGRATION) {
+            rest.rpc("cash_book_open", buildJsonObject {
+                put("p_id", id)
+                put("p_device", device().toJson())
+            })
+        }
+
+    private suspend fun drawerOf(migration: String = Kassenbuch.OPEN_CLOSE_MIGRATION, call: suspend () -> String): CashDrawer {
         val text =
             try {
                 call()
             } catch (e: Exception) {
-                if (e is BackendException && e.missingFunction) throw NeedsServerUpdateException(Kassenbuch.OPEN_CLOSE_MIGRATION)
+                if (e is BackendException && e.missingFunction) throw NeedsServerUpdateException(migration)
                 throw Kassenbuch.error(e) ?: e
             }
         return json.decodeFromString(CashDrawer.serializer(), text)
