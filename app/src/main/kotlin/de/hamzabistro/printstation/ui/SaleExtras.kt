@@ -222,13 +222,24 @@ internal fun SaleExtras(sale: SaleRef, copy: Boolean, modifier: Modifier = Modif
                 Text(stringResource(R.string.invoice_open), fontSize = 18.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
             }
         }
-        state.printed?.takeIf { it.first == sale }?.let { (_, error) ->
-            Box(Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite }, contentAlignment = Alignment.Center) {
-                if (error == null) ReceiptNote(stringResource(R.string.bewirtung_printed), good = true) else ReceiptNote(error, bad = true)
-            }
+        SaleExtrasOutcome(sale, extras)
+    }
+}
+
+/**
+ * How [sale]'s Bewirtungsbeleg printed, and its "Rechnung an …" dialog while
+ * open: under [SaleExtras]' buttons, or under a Verlauf card whose ⋮ holds them.
+ */
+@Composable
+internal fun SaleExtrasOutcome(sale: SaleRef, extras: SaleExtrasViewModel = viewModel(), showPrinting: Boolean = false) {
+    val state by extras.state.collectAsStateWithLifecycle()
+    if (showPrinting) state.printing?.takeIf { it == sale }?.let { ReceiptNote(stringResource(R.string.till_printing)) }
+    state.printed?.takeIf { it.first == sale }?.let { (_, error) ->
+        Box(Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite }, contentAlignment = Alignment.Center) {
+            if (error == null) ReceiptNote(stringResource(R.string.bewirtung_printed), good = true) else ReceiptNote(error, bad = true)
         }
     }
-    state.form?.takeIf { it.sale == sale }?.let { InvoiceDialog(it, canPrint, extras) }
+    state.form?.takeIf { it.sale == sale }?.let { InvoiceDialog(it, extras.canPrint, extras) }
 }
 
 /** "Rechnung an …": name and address, or the invoice written. */

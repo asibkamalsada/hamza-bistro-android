@@ -326,6 +326,8 @@ fun OrderCard(
     reported: Boolean = false,
     /** The customer's rating ("Wie war's?", hamza-bistro-web#89): in the history. */
     rating: OrderRating? = null,
+    /** A ⋮ at the top right, for what the history does with an order (its receipts, Storno). */
+    menu: (@Composable () -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val estimate = Eta.estimate(order, prep)
@@ -343,35 +345,42 @@ fun OrderCard(
             else CardDefaults.cardColors(),
     ) {
         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("#${order.orderNumber}", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                Badge(statusLabel(context, order), MaterialTheme.colorScheme.secondaryContainer)
-                order.scheduledFor?.let {
-                    Badge(stringResource(R.string.preorder_badge, Format.slot(context, it, now)), MaterialTheme.colorScheme.tertiaryContainer)
-                }
-                // Typed in on the tablet (#9): "Telefon" or "Vor Ort / Theke".
-                sourceLabel(context, order)?.let { Badge(it, MaterialTheme.colorScheme.tertiaryContainer) }
-                when {
-                    order.dineIn -> Badge(stringResource(R.string.dine_in_badge), MaterialTheme.colorScheme.primaryContainer)
-                    order.pickup -> Badge(stringResource(R.string.pickup_badge), MaterialTheme.colorScheme.primaryContainer)
-                }
-                if (order.feesWaived) Badge(stringResource(R.string.fees_waived_badge), MaterialTheme.colorScheme.secondaryContainer)
-                if (reported) Badge(stringResource(R.string.issue_had_report), MaterialTheme.colorScheme.errorContainer)
-                // "★★☆☆☆": one or two stars in the colour of a "Reklamation".
-                rating?.let {
-                    val label = stringResource(R.string.rating_label, it.stars)
-                    Badge(
-                        OrderRatings.starsText(it.stars),
-                        if (OrderRatings.isLow(it)) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.secondaryContainer,
-                        Modifier.semantics { contentDescription = label },
+            Row(verticalAlignment = Alignment.Top) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                    modifier = Modifier.weight(1f),
+                ) {
+                    Text("#${order.orderNumber}", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                    Badge(statusLabel(context, order), MaterialTheme.colorScheme.secondaryContainer)
+                    order.scheduledFor?.let {
+                        Badge(stringResource(R.string.preorder_badge, Format.slot(context, it, now)), MaterialTheme.colorScheme.tertiaryContainer)
+                    }
+                    // Typed in on the tablet (#9): "Telefon" or "Vor Ort / Theke".
+                    sourceLabel(context, order)?.let { Badge(it, MaterialTheme.colorScheme.tertiaryContainer) }
+                    when {
+                        order.dineIn -> Badge(stringResource(R.string.dine_in_badge), MaterialTheme.colorScheme.primaryContainer)
+                        order.pickup -> Badge(stringResource(R.string.pickup_badge), MaterialTheme.colorScheme.primaryContainer)
+                    }
+                    if (order.feesWaived) Badge(stringResource(R.string.fees_waived_badge), MaterialTheme.colorScheme.secondaryContainer)
+                    if (reported) Badge(stringResource(R.string.issue_had_report), MaterialTheme.colorScheme.errorContainer)
+                    // "★★☆☆☆": one or two stars in the colour of a "Reklamation".
+                    rating?.let {
+                        val label = stringResource(R.string.rating_label, it.stars)
+                        Badge(
+                            OrderRatings.starsText(it.stars),
+                            if (OrderRatings.isLow(it)) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.secondaryContainer,
+                            Modifier.semantics { contentDescription = label },
+                        )
+                    }
+                    Text(
+                        stringResource(R.string.ordered_at, Format.dayClock(order.createdAt)),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.align(Alignment.CenterVertically),
                     )
                 }
-                Text(
-                    stringResource(R.string.ordered_at, Format.dayClock(order.createdAt)),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.align(Alignment.CenterVertically),
-                )
+                menu?.invoke()
             }
 
             if (order.status.open) {

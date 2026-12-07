@@ -5,14 +5,17 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -21,10 +24,14 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -202,6 +209,8 @@ fun HistoryScreen(staff: StaffViewModel, navigation: @Composable () -> Unit) {
     val history: HistoryViewModel = viewModel()
     val storno: StornoViewModel = viewModel()
     val partStorno: PartStornoViewModel = viewModel()
+    // Bewirtungsbeleg and "Rechnung an …" (#113), from each card's ⋮.
+    val extras: SaleExtrasViewModel = viewModel()
     val state by history.state.collectAsStateWithLifecycle()
     // For the cards' clocks, the dishes' prep times and the map app this device uses.
     val staffState by staff.state.collectAsStateWithLifecycle()
@@ -247,6 +256,10 @@ fun HistoryScreen(staff: StaffViewModel, navigation: @Composable () -> Unit) {
                 }
             }
             items(state.orders, key = { it.id }) { order ->
+                val receipts = Reprints.can(order, state.signed)
+                val mark = state.stornos[order.id]
+                val parts = state.partStornos[order.id].orEmpty()
+                val sale = SaleRef(order.id, order.orderNumber, order.total)
                 Column {
                     OrderCard(
                         order = order,
@@ -260,31 +273,33 @@ fun HistoryScreen(staff: StaffViewModel, navigation: @Composable () -> Unit) {
                         readOnly = true,
                         reported = order.id in state.reported,
                         rating = state.ratings[order.id],
-                    )
-                    if (Reprints.can(order, state.signed)) {
-                        ReceiptLine(
-                            ReceiptAsk(order.id, order.orderNumber, PastReceipt.Sale),
-                            stringResource(R.string.reprint_order, order.orderNumber),
-                            state,
-                            canPrint,
-                            history,
-                        )
-                        // Bewirtungsbeleg and "Rechnung an …" (#113).
-                        SaleExtras(SaleRef(order.id, order.orderNumber, order.total), copy = true, Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
-                    }
-                    StornoLine(
-                        order,
-                        state.stornos[order.id],
-                        state.partStornos[order.id].orEmpty(),
-                        onStorno = { storno.open(it) },
-                        onPartStorno = { partStorno.open(it) },
-                        receipts = { which, what ->
-                            // A Storno's receipt is there only where the sale's was signed.
-                            if (Reprints.can(order, state.signed)) {
-                                ReceiptLine(ReceiptAsk(order.id, order.orderNumber, which), what, state, canPrint, history)
-                            }
+                        menu = {
+                            OrderMenu(
+                                order,
+                                receipts,
+                                mark,
+                                parts,
+                                canPrint,
+                                printBusy = state.printing != null,
+                                extras = extras,
+                                onPrint = history::print,
+                                onShow = history::show,
+                                onStorno = { storno.open(it) },
+                                onPartStorno = { partStorno.open(it) },
+                            )
                         },
                     )
+                    // What happened to it since, and how a print from the ⋮ went.
+                    Column(Modifier.padding(horizontal = 12.dp, vertical = 2.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        mark?.let {
+                            Text(stringResource(R.string.storno_done, it.number), color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.SemiBold)
+                        }
+                        for (part in parts) {
+                            Text(stringResource(R.string.part_storno_done, part.number, Format.euro(part.amount)), color = MaterialTheme.colorScheme.error)
+                        }
+                        PrintOutcome(order.id, state)
+                        if (receipts) SaleExtrasOutcome(sale, extras, showPrinting = true)
+                    }
                 }
             }
         }
@@ -312,73 +327,91 @@ private fun receiptName(ask: ReceiptAsk): String =
     }
 
 /**
- * "Beleg drucken" and "QR zeigen" for one receipt of a past order, and how
- * its print went — said in words, and read out by a screen reader as it
- * changes.
+ * How the last receipt printed from a card's ⋮ went, under that card:
+ * said in words, and read out by a screen reader as it changes.
  */
 @Composable
-private fun ReceiptLine(ask: ReceiptAsk, what: String, state: HistoryState, canPrint: Boolean, history: HistoryViewModel) {
-    Column(Modifier.padding(horizontal = 12.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        ReceiptButtons(
-            what = what,
-            canPrint = canPrint,
-            printing = state.printing == ask,
-            busy = state.printing != null,
-            onPrint = { history.print(ask) },
-            onShow = { history.show(ask) },
-        )
-        state.printed?.takeIf { it.ask == ask }?.let { done ->
-            Box(Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite }, contentAlignment = Alignment.Center) {
-                if (done.error == null) ReceiptNote(stringResource(R.string.reprint_printed), good = true)
-                else ReceiptNote(done.error, bad = true)
-            }
+private fun PrintOutcome(orderId: String, state: HistoryState) {
+    state.printing?.takeIf { it.orderId == orderId }?.let { ReceiptNote(stringResource(R.string.till_printing)) }
+    state.printed?.takeIf { it.ask.orderId == orderId }?.let { done ->
+        Box(Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite }, contentAlignment = Alignment.Center) {
+            if (done.error == null) ReceiptNote(stringResource(R.string.reprint_printed), good = true)
+            else ReceiptNote(done.error, bad = true)
         }
     }
 }
 
+/** One line of a past order's ⋮. */
+private class MenuEntry(val text: String, val enabled: Boolean = true, val danger: Boolean = false, val onClick: () -> Unit)
+
 /**
- * Under a delivered order: that it was taken back, its Teilstornos, and
- * "Storno" / "Teilstorno" to take it (or part of it) back. No whole Storno
- * after a Teilstorno: the rest goes back line by line.
+ * A past order's ⋮: its receipt printed or shown as QR, Bewirtungsbeleg,
+ * "Rechnung an …", the receipts of its Storno and Teilstornos, and "Storno" /
+ * "Teilstorno" to take it (or part of it) back. No whole Storno after a
+ * Teilstorno: the rest goes back line by line. Receipts only where the
+ * sale's was signed; no ⋮ where there is nothing to do.
  */
 @Composable
-private fun StornoLine(
+private fun OrderMenu(
     order: StaffOrder,
+    receipts: Boolean,
     mark: StornoMark?,
     parts: List<PartStornoMark>,
+    canPrint: Boolean,
+    printBusy: Boolean,
+    extras: SaleExtrasViewModel,
+    onPrint: (ReceiptAsk) -> Unit,
+    onShow: (ReceiptAsk) -> Unit,
     onStorno: (StornoTarget) -> Unit,
     onPartStorno: (StornoTarget) -> Unit,
-    receipts: @Composable (which: PastReceipt, what: String) -> Unit = { _, _ -> },
 ) {
+    val canStorno = Stornos.can(order, mark, parts)
+    val canPartStorno = PartStornos.can(order, mark)
+    if (!receipts && !canStorno && !canPartStorno) return
+    val extrasState by extras.state.collectAsStateWithLifecycle()
     val target = StornoTarget(order.id, order.orderNumber, order.total, order.paymentMethod)
-    Column {
-        if (mark != null) {
-            Text(
-                stringResource(R.string.storno_done, mark.number),
-                color = MaterialTheme.colorScheme.error,
-                fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
-            )
-            receipts(PastReceipt.Storno, stringResource(R.string.reprint_storno, mark.number))
+    val sale = SaleRef(order.id, order.orderNumber, order.total)
+    val print = stringResource(R.string.reprint_print)
+    val show = stringResource(R.string.reprint_show)
+    val bewirtung = stringResource(R.string.bewirtung_print)
+    val invoice = stringResource(R.string.invoice_open)
+    val stornoName = mark?.let { stringResource(R.string.reprint_storno, it.number) }
+    val partNames = parts.map { stringResource(R.string.reprint_part_storno, it.number) }
+    val stornoText = stringResource(R.string.storno_button)
+    val partStornoText = stringResource(R.string.part_storno_button)
+    val entries = buildList {
+        fun receipt(which: PastReceipt, name: String?) {
+            val ask = ReceiptAsk(order.id, order.orderNumber, which)
+            // The sale's plain; a Storno's says whose: "Beleg drucken · Storno #7".
+            fun label(verb: String) = name?.let { "$verb · $it" } ?: verb
+            if (canPrint) add(MenuEntry(label(print), enabled = !printBusy) { onPrint(ask) })
+            add(MenuEntry(label(show)) { onShow(ask) })
         }
-        for (part in parts) {
-            Text(
-                stringResource(R.string.part_storno_done, part.number, Format.euro(part.amount)),
-                color = MaterialTheme.colorScheme.error,
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 2.dp),
-            )
-            receipts(PastReceipt.PartStorno(part.id), stringResource(R.string.reprint_part_storno, part.number))
+        if (receipts) {
+            receipt(PastReceipt.Sale, null)
+            if (extras.canPrint) add(MenuEntry(bewirtung, enabled = extrasState.printing == null) { extras.printBewirtung(sale, copy = true) })
+            add(MenuEntry(invoice) { extras.openInvoice(sale) })
+            stornoName?.let { receipt(PastReceipt.Storno, it) }
+            parts.forEachIndexed { i, part -> receipt(PastReceipt.PartStorno(part.id), partNames[i]) }
         }
-        Row {
-            if (Stornos.can(order, mark, parts)) {
-                TextButton(onClick = { onStorno(target) }) {
-                    Text(stringResource(R.string.storno_button), color = MaterialTheme.colorScheme.error)
-                }
-            }
-            if (PartStornos.can(order, mark)) {
-                TextButton(onClick = { onPartStorno(target) }) {
-                    Text(stringResource(R.string.part_storno_button), color = MaterialTheme.colorScheme.error)
-                }
+        if (canStorno) add(MenuEntry(stornoText, danger = true) { onStorno(target) })
+        if (canPartStorno) add(MenuEntry(partStornoText, danger = true) { onPartStorno(target) })
+    }
+    var open by remember(order.id) { mutableStateOf(false) }
+    Box {
+        IconButton(onClick = { open = true }) {
+            Icon(painterResource(R.drawable.ic_more_vert), contentDescription = stringResource(R.string.history_more, order.orderNumber))
+        }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            for (entry in entries) {
+                DropdownMenuItem(
+                    text = { Text(entry.text, color = if (entry.danger) MaterialTheme.colorScheme.error else Color.Unspecified) },
+                    enabled = entry.enabled,
+                    onClick = {
+                        open = false
+                        entry.onClick()
+                    },
+                )
             }
         }
     }
