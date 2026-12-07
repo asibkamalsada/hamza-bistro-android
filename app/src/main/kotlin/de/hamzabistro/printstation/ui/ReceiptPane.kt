@@ -13,13 +13,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -130,49 +128,6 @@ internal suspend fun printOutcome(context: Context, print: suspend () -> Unit): 
     } catch (e: Exception) {
         failureText(context, e)
     }
-
-/**
- * "Beleg drucken" and "QR zeigen" for a receipt, big enough to hit at a
- * glance. [what] names whose receipt it is ("Bestellung #42", "Storno #7"),
- * for a screen reader that reads the button without the card around it.
- * No print button on a device without a printer; none to press while
- * [busy] printing another (the printer is one), and [printing] this one.
- */
-@Composable
-internal fun ReceiptButtons(
-    what: String,
-    canPrint: Boolean,
-    printing: Boolean,
-    busy: Boolean = printing,
-    onPrint: () -> Unit,
-    onShow: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val printLabel = stringResource(if (printing) R.string.till_printing else R.string.reprint_print)
-    val showLabel = stringResource(R.string.reprint_show)
-    val printDescription = stringResource(R.string.reprint_print_for, what)
-    val showDescription = stringResource(R.string.reprint_show_for, what)
-    val shape = RoundedCornerShape(32.dp)
-    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        if (canPrint) {
-            OutlinedButton(
-                onClick = onPrint,
-                enabled = !busy,
-                shape = shape,
-                modifier = Modifier.weight(1f).heightIn(min = RECEIPT_BUTTON_HEIGHT).semantics { contentDescription = printDescription },
-            ) {
-                Text(printLabel, fontSize = 18.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
-            }
-        }
-        OutlinedButton(
-            onClick = onShow,
-            shape = shape,
-            modifier = Modifier.weight(1f).heightIn(min = RECEIPT_BUTTON_HEIGHT).semantics { contentDescription = showDescription },
-        ) {
-            Text(showLabel, fontSize = 18.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
-        }
-    }
-}
 
 /**
  * A past receipt's QR code, large, for the customer to scan: the Verlauf's
