@@ -26,8 +26,11 @@ data class MenuCategory(
 )
 
 /**
- * One weekday's deal: a whole category, or one dish in it, [discount] euros
- * cheaper. [day] is 0 = Sunday … 6 = Saturday, as the database counts.
+ * One of a weekday's deals: a whole category, or one dish in it, [discount]
+ * euros cheaper. A day can have several; where two reach one dish the larger
+ * counts (ADR 0011 in the web repository). [day] is 0 = Sunday … 6 =
+ * Saturday, as the database counts. [id] is the deal's own, what
+ * `remove_menu_deal` takes.
  */
 data class MenuDeal(
     val day: Int,
@@ -35,6 +38,7 @@ data class MenuDeal(
     /** The one dish on offer; null when it is the whole category. */
     val itemId: Long?,
     val discount: Double,
+    val id: Long = 0,
 )
 
 /** Whether a group asks for exactly one choice (the meat) or any number (extras). */
@@ -213,7 +217,7 @@ object MenuEdits {
         }
 
     /**
-     * set_menu_deal's arguments: one dish when [itemId] is given (the
+     * add_menu_deal's arguments: one dish when [itemId] is given (the
      * database fills in its category), else the whole [categoryId].
      */
     fun deal(day: Int, discount: Double, categoryId: Long?, itemId: Long?): JsonObject =
@@ -370,7 +374,7 @@ data class OptionForm(
     }
 }
 
-/** One weekday's deal as typed: a category, maybe one dish in it, and the euros off. */
+/** One deal of a weekday as typed: a category, maybe one dish in it, and the euros off. */
 data class DealForm(
     val day: Int,
     val categoryId: Long?,

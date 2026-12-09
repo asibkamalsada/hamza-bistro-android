@@ -421,8 +421,11 @@ Each entry has an icon of its own.
   On **Optionen** a group is made (exactly one or any number of choices),
   given choices with their extra charge and Zusatzstoffe, and ticked onto
   dishes. **Kategorien** adds, renames, orders and photographs the
-  sections; **Angebote** is the week as seven rows, each a category or one
-  dish so much cheaper, or none. Everything goes through the staff
+  sections; **Angebote** is the week as seven cards, each with any number of
+  deals (a category or one dish, so much cheaper; where two reach one dish
+  the larger counts), added and removed one by one through `add_menu_deal`
+  and `remove_menu_deal` (hamza-bistro-web ADR 0011; they need that web
+  migration, so this app is released after it). Everything goes through the staff
   functions of `20261003110000_menu_editing.sql` (hamza-bistro-web#116);
   their refusals read as "Nicht gefunden", "Name schon vergeben" (with an
   offer to restore the archived dish of that name), "Wert nicht erlaubt",

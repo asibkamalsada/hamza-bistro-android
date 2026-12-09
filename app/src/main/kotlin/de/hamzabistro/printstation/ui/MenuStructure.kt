@@ -157,25 +157,30 @@ private fun CategoryFormView(category: MenuCategory?, form: CategoryForm, state:
 // Angebote
 // -----------------------------------------------------------------------
 
-/** The week as seven rows, Monday first: each day a category or one dish, so much cheaper, or nothing. */
+/** The week as seven cards, Monday first: each day any number of deals, a category or one dish, so much cheaper. */
 internal fun LazyListScope.deals(state: MenuState, menu: MenuViewModel) {
     item(key = "deals-intro") { MenuHint(stringResource(R.string.menu_deals_intro)) }
     items(MenuEdits.WEEK, key = { "day$it" }) { day ->
-        val deal = state.deals.find { it.day == day }
+        val dayDeals = state.deals.filter { it.day == day }
         val form = state.dealForm?.takeIf { it.day == day }
         val busy = "w$day" in state.busy
         Card(modifier = Modifier.fillMaxWidth()) {
             Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(dayName(LocalContext.current, day), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
-                        if (deal == null) MenuHint(stringResource(R.string.menu_deal_none)) else Text(dealLine(deal, state))
-                    }
-                    TextButton(onClick = { if (form != null) menu.cancelForms() else menu.startDeal(day) }) {
-                        Text(stringResource(if (form != null) R.string.cancel else R.string.menu_edit))
+                Text(dayName(LocalContext.current, day), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
+                if (dayDeals.isEmpty()) MenuHint(stringResource(R.string.menu_deal_none))
+                for (deal in dayDeals) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(dealLine(deal, state), modifier = Modifier.weight(1f))
+                        TextButton(onClick = { menu.removeDeal(deal) }, enabled = "d${deal.id}" !in state.busy) {
+                            Text(stringResource(R.string.menu_deal_remove), color = MaterialTheme.colorScheme.error)
+                        }
                     }
                 }
-                if (form != null) DealFormView(deal, form, busy, state, menu)
+                if (form == null) {
+                    TextButton(onClick = { menu.startDeal(day) }) { Text(stringResource(R.string.menu_deal_add)) }
+                } else {
+                    DealFormView(form, busy, state, menu)
+                }
             }
         }
     }
@@ -190,7 +195,7 @@ private fun dealLine(deal: MenuDeal, state: MenuState): String {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun DealFormView(deal: MenuDeal?, form: DealForm, busy: Boolean, state: MenuState, menu: MenuViewModel) {
+private fun DealFormView(form: DealForm, busy: Boolean, state: MenuState, menu: MenuViewModel) {
     HorizontalDivider()
     Text(stringResource(R.string.menu_category), style = MaterialTheme.typography.labelLarge)
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -217,11 +222,6 @@ private fun DealFormView(deal: MenuDeal?, form: DealForm, busy: Boolean, state: 
     }
     MenuHint(stringResource(R.string.menu_deal_discount_hint))
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        if (deal != null) {
-            TextButton(onClick = { menu.clearDeal(form.day) }, enabled = !busy) {
-                Text(stringResource(R.string.menu_deal_clear), color = MaterialTheme.colorScheme.error)
-            }
-        }
         TextButton(onClick = menu::cancelForms) { Text(stringResource(R.string.cancel)) }
         Button(onClick = menu::saveDeal, enabled = !busy && form.valid) {
             Text(stringResource(if (busy) R.string.please_wait else R.string.save))
