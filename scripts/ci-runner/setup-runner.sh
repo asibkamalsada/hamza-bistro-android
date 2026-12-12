@@ -7,8 +7,10 @@ set -euo pipefail
 export DEBIAN_FRONTEND=noninteractive
 
 apt-get update -qq
+# libicu74: the runner (.NET) needs it, and its own installer does not find
+# it on 24.04.
 apt-get install -y -qq curl ca-certificates git jq unzip zip openjdk-21-jdk-headless \
-  unattended-upgrades locales >/dev/null
+  unattended-upgrades locales libicu74 >/dev/null
 locale-gen en_US.UTF-8 >/dev/null
 
 # gh, from GitHub's own package repository: the release job publishes with it.
@@ -39,9 +41,11 @@ if [ ! -x "$sdk/cmdline-tools/latest/bin/sdkmanager" ]; then
   rm -rf "$tmp"
 fi
 chown -R runner:runner "$sdk"
+# sdkmanager now hands over to the Android CLI (`android sdk`), whose
+# package names use slashes and a minor version: platforms/android-37.0.
 compile_sdk=${COMPILE_SDK:-37}
-sudo -u runner bash -c "yes | $sdk/cmdline-tools/latest/bin/sdkmanager --licenses >/dev/null
-  $sdk/cmdline-tools/latest/bin/sdkmanager 'platform-tools' 'platforms;android-$compile_sdk' >/dev/null"
+sudo -u runner bash -c "cd /tmp && $sdk/cmdline-tools/latest/bin/android --no-metrics --sdk=$sdk \
+  sdk install platform-tools platforms/android-$compile_sdk.0 >/dev/null"
 
 # The Actions runner, checked against the checksum in its release notes.
 if [ ! -x "$home/actions-runner/config.sh" ]; then
