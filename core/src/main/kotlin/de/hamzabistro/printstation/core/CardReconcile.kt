@@ -11,12 +11,13 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import okhttp3.OkHttpClient
 
-// The Tagesabgleich (#111, hamza-bistro-web 20261205110000_card_reconcile):
+// The S-POS-Abgleich (#111, hamza-bistro-web 20261205110000_card_reconcile):
 // at Kasse schließen, each S-POS phone's day total (S-POS → Transaktionen,
 // the day's sum, Trinkgeld included) is typed in and held against what the
 // till booked on that phone (cash_up().card_terminals, tips in, Stornos
 // out). A difference never blocks the close. It is shown in red, with the
-// sales that most likely explain it.
+// sales that most likely explain it. A total may be entered later for any
+// past day, never a future one (hamza-bistro-web ADR 0012).
 
 /** One phone's day total as S-POS showed it, as card_report_add() and card_reports_of() give it. */
 @Serializable
@@ -34,7 +35,7 @@ data class CardReport(
     val on: String? = null,
 )
 
-/** One phone in the Tagesabgleich. */
+/** One phone in the S-POS-Abgleich. */
 data class CardLine(
     val terminal: CashUpTerminal,
     /** What the till booked on it, in cents: card money, tips in, Stornos out. */
@@ -109,7 +110,7 @@ data class CardCheckList(
     fun isLikely(order: CashUpOrder): Boolean = likely.any { it.id == order.id }
 }
 
-/** The whole Tagesabgleich of a day. */
+/** The whole S-POS-Abgleich of a day. */
 data class CardReconciliation(
     val day: String,
     val lines: List<CardLine>,
@@ -139,9 +140,6 @@ object CardReconcile {
 
     /** Mirrors card_report_add(): 0,00 to 100 000,00 €, cents. */
     const val MAX = 100_000.0
-
-    /** Mirrors card_report_add(): how many days back a report may be for. */
-    const val DAYS_BACK = 7L
 
     /** What a charge on S-POS was for an order: the bill and the tip. Negative for a Storno. */
     fun charge(order: CashUpOrder): Long = CounterSales.cents(order.total) + CounterSales.cents(order.tip)

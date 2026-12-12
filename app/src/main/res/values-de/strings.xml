@@ -1435,8 +1435,8 @@
     <string name="invoice_needs_address">Über 250 € braucht die Rechnung die Anschrift.</string>
     <string name="invoice_not_delivered">Nur ein bezahlter, nicht stornierter Verkauf bekommt eine Rechnung.</string>
     <string name="invoice_already">Dieser Verkauf hat schon eine Rechnung, an jemand anderen.</string>
-    <string name="card_reconcile_title">Tagesabgleich S-POS</string>
-    <string name="card_reconcile_intro">Auf jedem S-POS-Telefon Transaktionen öffnen und die Tagessumme von heute eintragen, Trinkgeld inklusive.</string>
+    <string name="card_reconcile_title">S-POS-Abgleich</string>
+    <string name="card_reconcile_intro">Auf jedem S-POS-Telefon Transaktionen öffnen und die Tagessumme eintragen, Trinkgeld inklusive.</string>
     <string name="card_reconcile_no_phones">Heute hat kein S-POS-Telefon Geld genommen.</string>
     <string name="card_reconcile_booked">Kasse: %1$s</string>
     <string name="card_reconcile_reported">S-POS: %1$s · Differenz %2$s</string>
@@ -1458,7 +1458,7 @@
     <string name="card_check_on_phone">Karte in der Kasse auf diesem Handy (%1$d)</string>
     <string name="card_check_no_phone">Karte ohne Handy (%1$d)</string>
     <string name="card_check_none">Keine.</string>
-    <string name="card_reconcile_needs_update">Der Tagesabgleich kommt mit dem Server-Update (%1$s).</string>
+    <string name="card_reconcile_needs_update">Der S-POS-Abgleich kommt mit dem Server-Update (%1$s).</string>
     <string name="card_reconcile_bad_value">Nicht gespeichert: Betrag, Telefon oder Tag wird nicht angenommen.</string>
     <string name="card_reconcile_key_reused">Nicht gespeichert: den Betrag bitte neu eingeben.</string>
     <string name="card_hint_wrong_phone">%1$s auf %2$s gebucht, aber auf %3$s abgebucht? Falsches S-POS gewählt.</string>
