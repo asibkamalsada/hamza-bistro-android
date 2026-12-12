@@ -129,8 +129,8 @@ flowchart TD
   `CloseForm` in `KassenbuchScreen.kt` ist weg. Prüfliste und Hinweise kommen
   aus `CardReconcilePane.kt`. Gespeichert wird mit `card_report_add` wie
   bisher.
-- Strings auf Deutsch und Englisch. „Tagesabgleich S-POS“ / „Card check“
-  heißt jetzt überall „S-POS-Abgleich“ / „S-POS check“.
+- Strings auf Deutsch und Englisch. Der Abgleich heißt in beiden Sprachen
+  „S-POS-Abgleich“ (wie in android#143).
 
 ## Nicht in diesem Schritt
 

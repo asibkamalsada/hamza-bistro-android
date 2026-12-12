@@ -16,7 +16,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 
-/** The S-POS check at "Karte bezahlt" and the Tagesabgleich at Kasse schließen (#111). */
+/** The S-POS check at "Karte bezahlt" and the S-POS-Abgleich at Kasse schließen (#111). */
 class CardReconcileTest {
     // ---------------------------------------------------------------------
     // F1, F2, F12: "Was hat S-POS abgebucht?"
@@ -71,7 +71,7 @@ class CardReconcileTest {
     }
 
     // ---------------------------------------------------------------------
-    // F9: the Tagesabgleich
+    // F9: the S-POS-Abgleich
     // ---------------------------------------------------------------------
 
     private val day = "2026-12-04"
