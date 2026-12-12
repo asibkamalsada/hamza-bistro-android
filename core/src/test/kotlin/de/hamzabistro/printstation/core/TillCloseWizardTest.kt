@@ -145,6 +145,32 @@ class TillCloseWizardTest {
         assertTrue(w.done(TillCloseStep.CARDS))
     }
 
+    // hamza-bistro-web#287: a Trinkgeld-Nachtrag is a line of its own, card +X on its phone, marked tip_of.
+
+    private val withTipAddition =
+        """{"day":"2026-12-12","totals":{"count":1,"cash":18.0,"card":32.0,"tips":2.0},""" +
+            """"card_terminals":[{"id":1,"name":"S-POS 1","card":32.0,"tips":2.0}],""" +
+            """"drivers":[{"label":"Tablet","count":1,"cash":18.0,"card":32.0,"tips":2.0,"orders":[""" +
+            """{"id":"s1","order_number":501,"total":30.0,"payment_method":"card","card_terminal_id":1,"pickup":true,"tip":0,"tip_of":null},""" +
+            """{"id":"n1","order_number":502,"total":0,"payment_method":"card","card_terminal_id":1,"pickup":true,"tip":2.0,"tip_of":501}""" +
+            """]}]}"""
+
+    @Test fun `a Trinkgeld-Nachtrag is expected on its phone and asks nobody for cash`() {
+        val sums = json.decodeFromString(CashUp.serializer(), withTipAddition)
+        val w = TillCloseWizard().withDrawer(drawer).withCashUp(sums).withReports(listOf(report("r1", 1, 32.0))).withSales(emptyList())
+        // The counter's row, Nachtrag included, is no driver to ask.
+        assertTrue(w.people.isEmpty())
+        assertTrue(w.done(TillCloseStep.BEFORE))
+        // S-POS took the sale and the second charge: 32,00 € expected, and it matches.
+        assertEquals(3200L, w.phones.single().booked)
+        assertTrue(w.phoneDone(w.phones.single()))
+        // A phone that misses the Nachtrag is off by exactly it, and the Prüfliste names it.
+        val short = w.withReports(listOf(report("r1", 1, 30.0)))
+        assertEquals(-200L, short.phones.single().difference)
+        val list = CardReconcile.checkList(sums, short.reconciliation!!, short.phones.single())
+        assertEquals(listOf(502L), list.likely.map { it.orderNumber })
+    }
+
     // Step 3: the count.
 
     @Test fun `the count is not prefilled and the expected amount is known`() {
