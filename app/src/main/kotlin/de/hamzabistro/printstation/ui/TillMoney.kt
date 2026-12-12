@@ -53,11 +53,13 @@ import de.hamzabistro.printstation.R
 import de.hamzabistro.printstation.core.CardCheck
 import de.hamzabistro.printstation.core.CardChoice
 import de.hamzabistro.printstation.core.CardTerminal
+import de.hamzabistro.printstation.core.CashUpText
 import de.hamzabistro.printstation.core.CounterPayment
 import de.hamzabistro.printstation.core.CounterSale
 import de.hamzabistro.printstation.core.CounterSales
 import de.hamzabistro.printstation.core.PaymentMethod
 import de.hamzabistro.printstation.core.TillState
+import de.hamzabistro.printstation.core.TipPicker
 
 // From "Kassieren" to the receipt. Every page is the same: what went wrong on
 // top, the amount and what belongs to it, and the buttons that end the step
@@ -438,7 +440,8 @@ internal fun TillCardPane(state: TillState, sale: CounterSale, model: TillAction
         TillColumn(Modifier.fillMaxSize()) {
             TillAmount(stringResource(R.string.till_card_title), sale.total, size = 72.sp)
             TillNote(stringResource(if (interrupted) R.string.till_card_interrupted else R.string.till_card_text))
-            CardChargedField(charged, check, Modifier.widthIn(max = 360.dp)) { charged = it }
+            // Trinkgeld at a tap (#141): round totals, +1/+2, or any amount.
+            CardTipPicker(sale.total, charged, check, !state.busy, Modifier.widthIn(max = 480.dp)) { charged = it }
             if (offered.isNotEmpty()) {
                 TillNote(stringResource(R.string.card_terminal_pick))
                 // As many in a row as fit a name like "S-POS 1" whole: all five on the
@@ -473,6 +476,32 @@ internal fun TillCardPane(state: TillState, sale: CounterSale, model: TillAction
 // ---------------------------------------------------------------------------
 // The receipt
 // ---------------------------------------------------------------------------
+
+/**
+ * "Trinkgeld nachtragen" on a finished card sale (hamza-bistro-web
+ * 20261212130000): what was added so far, and the button while there is room
+ * under 50 €. The database refuses it once this device has moved on (HB564).
+ */
+@Composable
+private fun TillTipLater(state: TillState, sale: CounterSale, model: TillActions) {
+    for (added in sale.tipAdditions) {
+        TillNote(stringResource(R.string.tip_later_given, CashUpText.euro(added.amount)), good = true)
+    }
+    if (!TipPicker.canAdd(sale)) return
+    var asking by rememberSaveable(sale.id) { mutableStateOf(false) }
+    OutlinedButton(onClick = { asking = true }, enabled = !state.busy) { Text(stringResource(R.string.tip_later_button)) }
+    if (asking) {
+        TipLaterDialog(
+            sale,
+            offeredTerminals(model.cardChoice),
+            onBook = { amount, terminal ->
+                asking = false
+                model.addTip(amount, terminal)
+            },
+            onDismiss = { asking = false },
+        )
+    }
+}
 
 @Composable
 internal fun TillDonePane(
@@ -573,6 +602,7 @@ private fun TillPaid(state: TillState, sale: CounterSale, view: TillView, size: 
 private fun TillReceiptNotes(state: TillState, sale: CounterSale, model: TillActions) {
     val receipt = sale.receipt
     if (receipt == null) TillNote(stringResource(R.string.till_no_receipt)) else ReceiptStatus(receipt, state.stoppedWaiting)
+    TillTipLater(state, sale, model)
     // Bewirtungsbeleg and "Rechnung an …" (#113): for a signed sale, once its order is there.
     if (receipt != null) sale.orderId?.let { SaleExtras(SaleRef(it, sale.number, sale.total), copy = false) }
     if (!model.canPrint) Text(stringResource(R.string.till_no_printer), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)

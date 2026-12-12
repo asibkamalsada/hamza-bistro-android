@@ -300,7 +300,15 @@ Each entry has an icon of its own.
 - **Kasse** — a sale at the counter: tap the dishes, *Mitnehmen* or *Hier
   essen*, **Kassieren**, then *Bar* (what was given, the change) or *Karte*
   (the amount for the card app; booked only with "Karte bezahlt"), then the
-  receipt as a QR code or on the printer. The shop's database is the till
+  receipt as a QR code or on the printer. A card tip is a tap on the card
+  page (#141): up to two round totals ("10 €" for 9,00; "13 €" and "15 €"
+  for 12,50), **+1 €** and **+2 €** on top, *Zurücksetzen*, and *Anderer
+  Betrag* for any amount, up to 50 € tip; the same at the door. A tip the
+  customer gives only after "Karte bezahlt" is **Trinkgeld nachtragen** on
+  the finished sale: a second payment in S-POS, booked and signed on its
+  own, until this device rings up the next sale
+  (`20261212130000_trinkgeld_nachtrag` in hamza-bistro-web, core
+  `TipPicker`). The shop's database is the till
   and signs the sale; this app is an **online input device and keeps nothing
   about a sale** — a device that could record one offline would be a till of
   its own. So without a connection it says so and refuses, a second tap is

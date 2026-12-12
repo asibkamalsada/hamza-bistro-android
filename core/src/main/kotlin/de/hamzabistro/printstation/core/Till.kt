@@ -130,6 +130,12 @@ class Till(
     /** The id of the basket being rung up, until its sale is open. */
     private var key: String? = null
 
+    /**
+     * The id of the Trinkgeld-Nachtrag being added and what it asks, until it
+     * is booked: a second tap or a retry sends the same one.
+     */
+    private var tipKey: Pair<String, Pair<Double, Int?>>? = null
+
     /** Whether there is a till, whether it is on, and what is open on it. */
     suspend fun refresh() {
         try {
@@ -286,6 +292,27 @@ class Till(
         if (_state.value.problem == TillProblem.Refused(CounterError.ALREADY)) look(id)
     }
 
+    /**
+     * "Trinkgeld nachtragen" (hamza-bistro-web 20261212130000, ADR 0013): the
+     * customer added [amount] after "Karte bezahlt", as a second charge on
+     * S-POS, on [terminal] (null: the sale's phone). Only on the finished card
+     * sale, and only until this device rings up the next one (HB564).
+     */
+    suspend fun addTip(amount: Double, terminal: CardTerminal? = null) {
+        val now = _state.value
+        val sale = now.sale ?: return
+        if (now.busy || now.step != TillStep.DONE || !TipPicker.canAdd(sale)) return
+        val ask = amount to terminal?.id
+        val id = tipKey?.takeIf { it.second == ask }?.first ?: newId().also { tipKey = it to ask }
+        step(unsure = true) {
+            backend.addTip(id, sale.id, amount, terminal?.id)
+            val read = backend.get(sale.id)
+            // Booked and read back: the next Nachtrag is another one.
+            tipKey = null
+            _state.update { if (it.step == TillStep.DONE && it.sale?.id == read.id) it.copy(sale = read) else it }
+        }
+    }
+
     /** No sale: recorded as broken off. */
     suspend fun abort() {
         val sale = _state.value.sale ?: return
@@ -372,6 +399,7 @@ class Till(
     /** An empty Kasse. Training does not outlive its sale, unless the till is off. */
     private fun fresh() {
         key = null
+        tipKey = null
         _state.update {
             TillState(status = it.status, available = it.available, open = it.open, training = it.off, busy = it.busy)
         }

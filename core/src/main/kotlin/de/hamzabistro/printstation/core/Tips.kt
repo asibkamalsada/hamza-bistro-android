@@ -17,6 +17,9 @@ object Tips {
     /** The migration that brings the tip; a database before it answers PGRST202/42703. */
     const val MIGRATION = "20261128110000_card_tips"
 
+    /** The migration that brings the Trinkgeld-Nachtrag (counter_sale_tip_add). */
+    const val ADDITION_MIGRATION = "20261212130000_trinkgeld_nachtrag"
+
     private val AMOUNT = Regex("""^\d+([.,]\d{1,2})?$""")
 
     /**

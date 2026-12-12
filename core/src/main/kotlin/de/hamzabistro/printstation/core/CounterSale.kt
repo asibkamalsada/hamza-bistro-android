@@ -190,6 +190,8 @@ data class CounterSale(
     @SerialName("tse") val receipt: CounterReceipt? = null,
     /** A paper Notbeleg entered after a Kassenausfall (20261128140000); null for a sale rung up here. */
     val late: LateMark? = null,
+    /** Tips added after "Karte bezahlt" (20261212130000), the oldest first. */
+    @SerialName("tip_additions") val tipAdditions: List<TipAddition> = emptyList(),
 ) {
     val state: SaleState
         get() =
@@ -218,6 +220,22 @@ data class CounterSale(
     val staffMeal: Boolean
         get() = lines.any { it.kind == TillExtras.KIND_STAFF_MEAL }
 }
+
+/**
+ * A Trinkgeld-Nachtrag (hamza-bistro-web 20261212130000, ADR 0013): a tip the
+ * customer added after "Karte bezahlt", as a second charge on S-POS. Signed
+ * as a Beleg of its own; the sale stays as it was.
+ */
+@Serializable
+data class TipAddition(
+    val id: String,
+    val number: Long = 0,
+    val amount: Double = 0.0,
+    @SerialName("card_terminal_id") val cardTerminalId: Int? = null,
+    @SerialName("created_at") @Serializable(with = InstantSerializer::class) val createdAt: Instant? = null,
+    /** Its own receipt: link and signature. */
+    @SerialName("tse") val receipt: CounterReceipt? = null,
+)
 
 /** Why the till refused, by its error code. */
 /** The Notbeleg a counter sale was entered from, after a Kassenausfall. */
@@ -291,12 +309,20 @@ enum class CounterError(val code: String) {
     NOT_OPEN("HB546"),
 
     /** HB547: the till is closed for today: reopen it in the Kassenbuch. */
-    CLOSED("HB547");
+    CLOSED("HB547"),
+
+    /** HB563: a tip is added only to a counter sale paid by card that was not taken back whole. */
+    TIP_SALE("HB563"),
+
+    /** HB564: too late for a Trinkgeld-Nachtrag: the device has moved on, or it is another one. */
+    TIP_LATE("HB564");
 
     companion object {
         fun of(code: String?): CounterError? =
             when (code) {
                 "HB497", "HB498" -> BAD_VALUE
+                // A Trinkgeld-Nachtrag's id that is another's: one tap, one id.
+                "HB562" -> KEY_REUSED
                 else -> entries.firstOrNull { it.code == code }
             }
     }
@@ -366,6 +392,16 @@ object CounterSales {
             Tips.sent(tip, method == CounterPayment.CARD)?.let { put("p_tip", it) }
         }
 
+    /** A Trinkgeld-Nachtrag: the phone only when one is named, else the sale's. */
+    fun tipAddBody(id: String, sale: String, amount: Double, cardTerminal: Int?, device: CounterDevice): JsonObject =
+        buildJsonObject {
+            put("p_id", id)
+            put("p_sale", sale)
+            put("p_amount", amount)
+            cardTerminal?.let { put("p_card_terminal", it) }
+            put("p_device", device.toJson())
+        }
+
     /** The till's refusal as a [CounterException]; null for anything else. */
     fun error(e: Exception): CounterException? {
         if (e is NotAllowedException) return CounterException(CounterError.NOT_STAFF, e.message ?: "staff only")
@@ -425,6 +461,13 @@ interface CounterBackend {
 
     /** Every open sale, on every device, the oldest first. */
     suspend fun openSales(): List<CounterSale>
+
+    /**
+     * A Trinkgeld-Nachtrag of [amount] on the paid sale [sale], on
+     * [cardTerminal] (null: the sale's). The same [id] again is the same one.
+     */
+    suspend fun addTip(id: String, sale: String, amount: Double, cardTerminal: Int?): TipAddition =
+        throw NeedsServerUpdateException(Tips.ADDITION_MIGRATION)
 }
 
 /**
@@ -468,6 +511,14 @@ class SupabaseCounterBackend internal constructor(private val rest: SupabaseRest
 
     override suspend fun openSales(): List<CounterSale> =
         json.decodeFromString(ListSerializer(CounterSale.serializer()), call("counter_sales_open", buildJsonObject {}))
+
+    override suspend fun addTip(id: String, sale: String, amount: Double, cardTerminal: Int?): TipAddition =
+        try {
+            json.decodeFromString(TipAddition.serializer(), rest.rpc("counter_sale_tip_add", CounterSales.tipAddBody(id, sale, amount, cardTerminal, device())))
+        } catch (e: Exception) {
+            if (e is BackendException && e.missingFunction) throw NeedsServerUpdateException(Tips.ADDITION_MIGRATION)
+            throw CounterSales.error(e) ?: e
+        }
 
     private suspend fun sale(function: String, args: JsonObject): CounterSale =
         json.decodeFromString(CounterSale.serializer(), call(function, args))

@@ -1244,7 +1244,7 @@
     <string name="till_given">Given</string>
     <string name="till_cash_paid">✓ Paid in cash</string>
     <string name="till_card_title">Type this amount into S-POS</string>
-    <string name="till_card_text">Tap “Card paid” only once S-POS shows “Zahlung erfolgreich”. With a tip, change the charged amount below.</string>
+    <string name="till_card_text">Tap “Card paid” only once S-POS shows “Zahlung erfolgreich”. A tip first, with the buttons below.</string>
     <string name="till_card_paid">✓ Card paid</string>
     <string name="till_card_declined">✕ Declined</string>
     <string name="till_paid">✓ Paid · %1$s</string>
@@ -1362,16 +1362,24 @@
     <string name="till_card_terminal">This S-POS phone is not in the list any more. Reopen the Kasse and pick one again.</string>
     <string name="cash_up_per_terminal">Card per S-POS</string>
     <!-- Tips paid on the card (hamza-bistro-web 20261128110000_card_tips) -->
-    <string name="tip_add">Tip</string>
-    <string name="tip_change">Change tip</string>
-    <string name="tip_title">Tip on the card</string>
-    <string name="tip_bill">Bill: %1$s</string>
-    <string name="tip_charged">Charged on S-POS (€)</string>
     <string name="tip_is">Tip %1$s</string>
-    <string name="tip_invalid">At least the bill, at most €50 on top</string>
-    <string name="tip_take">Take</string>
-    <string name="till_tip_given">Tip %1$s · on S-POS %2$s</string>
     <string name="till_tip">A tip goes only with a card payment, €0.01 to €50.00.</string>
+    <!-- Trinkgeld at a tap and the Trinkgeld-Nachtrag (#141, hamza-bistro-web 20261212130000) -->
+    <string name="tip_spos_shows">S-POS: %1$s</string>
+    <string name="tip_round">€%1$d</string>
+    <string name="tip_plus">+€%1$d</string>
+    <string name="tip_reset">Reset</string>
+    <string name="tip_other">Other amount</string>
+    <string name="tip_later_button">Add a tip</string>
+    <string name="tip_later_title">Add a tip</string>
+    <string name="tip_later_text">The customer gives a card tip after paying: charge it as a second payment in S-POS, then enter it here once S-POS shows “Zahlung erfolgreich”.</string>
+    <string name="tip_later_amount">Now charge %1$s more in S-POS</string>
+    <string name="tip_later_max">At most %1$s</string>
+    <string name="tip_later_field">Tip (€)</string>
+    <string name="tip_later_book">Charged in S-POS</string>
+    <string name="tip_later_given">Tip added: %1$s</string>
+    <string name="till_tip_sale">A tip is added only to a card sale at the counter that was not cancelled.</string>
+    <string name="till_tip_late">Too late to add a tip: this device has started its next sale, or the sale was taken on another device.</string>
     <string name="cash_up_tips_in">incl. {tips} tips</string>
     <string name="cash_up_tips_out">Pay out tips in cash: {tips}</string>
     <string name="cash_up_tip">Tip {tip}</string>

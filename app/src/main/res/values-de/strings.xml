@@ -1243,7 +1243,7 @@
     <string name="till_given">Gegeben</string>
     <string name="till_cash_paid">✓ Bar bezahlt</string>
     <string name="till_card_title">Diesen Betrag in S-POS eingeben</string>
-    <string name="till_card_text">„Karte bezahlt“ erst tippen, wenn S-POS „Zahlung erfolgreich“ zeigt. Mit Trinkgeld den abgebuchten Betrag unten anpassen.</string>
+    <string name="till_card_text">„Karte bezahlt“ erst tippen, wenn S-POS „Zahlung erfolgreich“ zeigt. Trinkgeld vorher mit den Knöpfen unten.</string>
     <string name="till_card_paid">✓ Karte bezahlt</string>
     <string name="till_card_declined">✕ Abgelehnt</string>
     <string name="till_paid">✓ Bezahlt · %1$s</string>
@@ -1360,16 +1360,24 @@
     <string name="card_terminal_none">keinem, jedes Mal fragen</string>
     <string name="till_card_terminal">Dieses S-POS-Gerät steht nicht mehr in der Liste. Kasse neu öffnen und noch einmal wählen.</string>
     <!-- Tips paid on the card (hamza-bistro-web 20261128110000_card_tips) -->
-    <string name="tip_add">Trinkgeld</string>
-    <string name="tip_change">Trinkgeld ändern</string>
-    <string name="tip_title">Trinkgeld auf Karte</string>
-    <string name="tip_bill">Rechnung: %1$s</string>
-    <string name="tip_charged">Auf S-POS genommen (€)</string>
     <string name="tip_is">Trinkgeld %1$s</string>
-    <string name="tip_invalid">Mindestens die Rechnung, höchstens 50 € mehr</string>
-    <string name="tip_take">Übernehmen</string>
-    <string name="till_tip_given">Trinkgeld %1$s · auf S-POS %2$s</string>
     <string name="till_tip">Trinkgeld nur mit Karte, 0,01 bis 50,00 €.</string>
+    <!-- Trinkgeld at a tap and the Trinkgeld-Nachtrag (#141, hamza-bistro-web 20261212130000) -->
+    <string name="tip_spos_shows">S-POS: %1$s</string>
+    <string name="tip_round">%1$d €</string>
+    <string name="tip_plus">+%1$d €</string>
+    <string name="tip_reset">Zurücksetzen</string>
+    <string name="tip_other">Anderer Betrag</string>
+    <string name="tip_later_button">Trinkgeld nachtragen</string>
+    <string name="tip_later_title">Trinkgeld nachtragen</string>
+    <string name="tip_later_text">Der Kunde gibt nach der Zahlung noch Trinkgeld auf Karte: den Betrag als zweite Zahlung in S-POS buchen und hier eintragen, sobald S-POS „Zahlung erfolgreich“ zeigt.</string>
+    <string name="tip_later_amount">Jetzt %1$s zusätzlich in S-POS buchen</string>
+    <string name="tip_later_max">Höchstens %1$s</string>
+    <string name="tip_later_field">Trinkgeld (€)</string>
+    <string name="tip_later_book">In S-POS gebucht</string>
+    <string name="tip_later_given">Trinkgeld nachgetragen: %1$s</string>
+    <string name="till_tip_sale">Trinkgeld nur zu einem Kartenverkauf an der Theke nachtragen, der nicht storniert ist.</string>
+    <string name="till_tip_late">Zu spät für einen Nachtrag: An diesem Gerät hat schon der nächste Verkauf begonnen, oder der Verkauf lief über ein anderes Gerät.</string>
     <string name="cash_up_tips_in">davon {tips} Trinkgeld</string>
     <string name="cash_up_tips_out">Trinkgeld bar auszahlen: {tips}</string>
     <string name="cash_up_tip">Trinkgeld {tip}</string>
