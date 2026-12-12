@@ -5,7 +5,7 @@ website (the database keeps the rules, the till, signed data, online
 payment, …) are in
 [hamza-bistro-web/docs/adr](https://github.com/asibkamalsada/hamza-bistro-web/tree/main/docs/adr)
 and apply here too. The shared vocabulary is the website's
-[glossary](https://github.com/asibkamalsada/hamza-bistro-web/blob/main/docs/glossary.md).
+[glossary](https://github.com/asibkamalsada/hamza-bistro-web/blob/main/GLOSSARY.md).
 
 Write a record when a choice is hard to reverse or surprising. Never rewrite
 an accepted one: supersede it with a new number. Copy
