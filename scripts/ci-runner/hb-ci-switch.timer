@@ -1,0 +1,10 @@
+[Unit]
+Description=Hourly: choose GitHub's or the own runner for the Android CI
+
+[Timer]
+OnCalendar=hourly
+RandomizedDelaySec=300
+Persistent=true
+
+[Install]
+WantedBy=timers.target

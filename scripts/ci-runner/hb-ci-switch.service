@@ -1,0 +1,8 @@
+[Unit]
+Description=Choose GitHub's or the own runner for the Android CI
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/hb-ci-switch

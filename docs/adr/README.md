@@ -22,3 +22,4 @@ pull requests.
 | [0004](0004-server-builds-the-ticket.md) | The server builds the ticket and keeps the rules | accepted |
 | [0005](0005-keep-the-package-name.md) | Keep the package `de.hamzabistro.printstation` | accepted |
 | [0006](0006-public-repo-nothing-secret.md) | Public repository; nothing rests on secrecy | accepted |
+| [0007](0007-own-runner-as-overflow.md) | The own runner takes over when GitHub's minutes run low | accepted |

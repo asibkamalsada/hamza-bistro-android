@@ -49,5 +49,6 @@ The rest lives in [`docs/`](docs/). Shared words (Storno, TSE, Druckstation, …
 | [One tablet in the shop](docs/features.md) | What the app does: queue, Neue Bestellung, calls, alarm, Fahrer, … |
 | [How it works, and security](docs/how-it-works.md) | Printing, the code layout, security |
 | [Setting it up and building](docs/setup-and-building.md) | Server side, each device, updates, building the APK |
+| [The own CI runner](docs/ci-runner.md) | Where CI runs when GitHub's minutes run low |
 | [The street list](docs/street-list.md) | The streets the address field knows |
 | [Agent skills](docs/agents/) | Issue tracker, labels and domain docs for the agent skills |

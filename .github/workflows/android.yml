@@ -10,6 +10,11 @@
 # signs, only where secrets are handed out (never to pull requests from
 # forks). The one token that may write, to make the release, is given to a
 # job of its own that runs none of the repository's code.
+#
+# Where it runs: on GitHub's runners, unless the repository variable
+# ANDROID_RUNNER names another label. `hb-android` is the shop's own runner
+# (docs/ci-runner.md), which a timer there switches to when this month's
+# included minutes run low. Deleting the variable switches back.
 
 name: Android
 
@@ -29,8 +34,9 @@ concurrency:
 
 jobs:
   build:
-    runs-on: ubuntu-26.04
-    timeout-minutes: 30
+    runs-on: ${{ vars.ANDROID_RUNNER || 'ubuntu-26.04' }}
+    # The own runner is far slower than GitHub's.
+    timeout-minutes: ${{ vars.ANDROID_RUNNER && 120 || 30 }}
     outputs:
       signed: ${{ steps.release-apk.outputs.signed }}
       version: ${{ steps.release-apk.outputs.version }}
@@ -150,7 +156,7 @@ jobs:
   release:
     needs: build
     if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.build.outputs.signed == 'true'
-    runs-on: ubuntu-26.04
+    runs-on: ${{ vars.ANDROID_RUNNER || 'ubuntu-26.04' }}
     timeout-minutes: 10
     permissions:
       contents: write

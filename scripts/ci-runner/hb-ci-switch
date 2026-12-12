@@ -1,0 +1,67 @@
+#!/usr/bin/env bash
+# Chooses where the Android CI runs, hourly from hb-ci-switch.timer on the
+# shop's own runner (docs/ci-runner.md): GitHub's runners while less than
+# SWITCH_AT percent of the month's included Actions minutes are used, the
+# own runner (label hb-android) after that. Sets or deletes the repository
+# variable ANDROID_RUNNER, which .github/workflows/android.yml reads.
+#
+# Settings in /etc/hb-ci-switch/env, the token in /etc/hb-ci-switch/token
+# (a fine-grained token: Plan read on the account, Variables read and write
+# on the repository, nothing else). `hb-ci-switch --dry-run` only reports.
+set -euo pipefail
+
+CONF=/etc/hb-ci-switch
+# shellcheck source=/dev/null
+[ -f "$CONF/env" ] && . "$CONF/env"
+OWNER=${OWNER:?OWNER is not set}
+REPO=${REPO:?REPO is not set}
+INCLUDED_MINUTES=${INCLUDED_MINUTES:-2000}
+SWITCH_AT=${SWITCH_AT:-75}
+LABEL=${LABEL:-hb-android}
+RUNNER_SERVICE=${RUNNER_SERVICE:-}
+DRY_RUN=0
+[ "${1:-}" = "--dry-run" ] && DRY_RUN=1
+
+TOKEN=$(cat "$CONF/token")
+api() {
+  curl -sS --fail-with-body -H "Authorization: Bearer $TOKEN" \
+    -H "Accept: application/vnd.github+json" -H "X-GitHub-Api-Version: 2022-11-28" \
+    -H "User-Agent: hb-ci-switch" "$@"
+}
+
+year=$(date -u +%Y)
+month=$(date -u +%-m)
+# Every Actions minute of the month, across all of the account's
+# repositories: the included minutes are shared.
+used=$(api "https://api.github.com/users/$OWNER/settings/billing/usage?year=$year&month=$month" |
+  jq '[.usageItems[] | select((.product | ascii_downcase) == "actions")
+        | select((.unitType | ascii_downcase) == "minutes") | .quantity] | add // 0 | floor')
+limit=$((INCLUDED_MINUTES * SWITCH_AT / 100))
+
+want=github
+if [ "$used" -ge "$limit" ]; then
+  want=own
+  # Never send the builds to a runner that is not running here.
+  if [ -n "$RUNNER_SERVICE" ] && ! systemctl is-active --quiet "$RUNNER_SERVICE"; then
+    echo "used $used of $INCLUDED_MINUTES minutes, but $RUNNER_SERVICE is not running: staying on GitHub" >&2
+    want=github
+  fi
+fi
+
+vars="https://api.github.com/repos/$OWNER/$REPO/actions/variables"
+current=$(api "$vars/ANDROID_RUNNER" 2>/dev/null | jq -r .value || true)
+
+echo "used $used of $INCLUDED_MINUTES included minutes (switch at $limit): $want; ANDROID_RUNNER is '${current}'"
+[ "$DRY_RUN" = 1 ] && exit 0
+
+if [ "$want" = own ] && [ "$current" != "$LABEL" ]; then
+  if [ -n "$current" ]; then
+    api -X PATCH "$vars/ANDROID_RUNNER" -d "{\"name\":\"ANDROID_RUNNER\",\"value\":\"$LABEL\"}" >/dev/null
+  else
+    api -X POST "$vars" -d "{\"name\":\"ANDROID_RUNNER\",\"value\":\"$LABEL\"}" >/dev/null
+  fi
+  echo "set ANDROID_RUNNER=$LABEL"
+elif [ "$want" = github ] && [ -n "$current" ]; then
+  api -X DELETE "$vars/ANDROID_RUNNER" >/dev/null
+  echo "deleted ANDROID_RUNNER"
+fi
