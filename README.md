@@ -42,7 +42,7 @@ device. No Firebase, no Google services, no new secrets on the server.
 
 ## Documentation
 
-The rest lives in [`docs/`](docs/). Shared words (Storno, TSE, Druckstation, …) are in the website's [glossary](https://github.com/asibkamalsada/hamza-bistro-web/blob/main/docs/glossary.md); why things are built the way they are is in the [decision records](docs/adr/).
+The rest lives in [`docs/`](docs/). Shared words (Storno, TSE, Druckstation, …) are in the website's [glossary](https://github.com/asibkamalsada/hamza-bistro-web/blob/main/GLOSSARY.md); why things are built the way they are is in the [decision records](docs/adr/).
 
 | Topic | What is in it |
 | --- | --- |
@@ -50,3 +50,4 @@ The rest lives in [`docs/`](docs/). Shared words (Storno, TSE, Druckstation, …
 | [How it works, and security](docs/how-it-works.md) | Printing, the code layout, security |
 | [Setting it up and building](docs/setup-and-building.md) | Server side, each device, updates, building the APK |
 | [The street list](docs/street-list.md) | The streets the address field knows |
+| [Agent skills](docs/agents/) | Issue tracker, labels and domain docs for the agent skills |

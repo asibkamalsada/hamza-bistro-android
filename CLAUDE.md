@@ -8,8 +8,8 @@ functions live in [hamza-bistro-web](https://github.com/asibkamalsada/hamza-bist
 
 ## Read first
 
-- The website's [glossary](../hamza-bistro-web/docs/glossary.md)
-  ([on GitHub](https://github.com/asibkamalsada/hamza-bistro-web/blob/main/docs/glossary.md)):
+- The website's [glossary](../hamza-bistro-web/GLOSSARY.md)
+  ([on GitHub](https://github.com/asibkamalsada/hamza-bistro-web/blob/main/GLOSSARY.md)):
   the shared words (Storno, Kassenbuch, Druckstation, …). Use these names.
 - [docs/adr/](docs/adr/) here, and the website's
   [docs/adr/](https://github.com/asibkamalsada/hamza-bistro-web/tree/main/docs/adr),
@@ -63,3 +63,20 @@ appears or changes meaning.
 Before building something non-trivial, run `/grill-with-docs` (from the
 `mattpocock-skills` plugin). It questions the plan one decision at a time and
 updates the glossary and ADRs as you go.
+
+## Agent skills
+
+### Issue tracker
+
+GitHub Issues of this repository, through the `gh` CLI. See
+`docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+The five default labels: `needs-triage`, `needs-info`, `ready-for-agent`,
+`ready-for-human`, `wontfix`. See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Shared with the website: its `GLOSSARY.md` is the only glossary; ADRs are
+here (app-only) and in its `docs/adr/` (shared). See `docs/agents/domain.md`.
