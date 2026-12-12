@@ -343,7 +343,7 @@ private fun Footer(ui: TillCloseUi, model: TillCloseViewModel) {
 }
 
 @Composable
-private fun Section(title: String, content: @Composable () -> Unit) {
+private fun StepCard(title: String, content: @Composable () -> Unit) {
     Card(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
@@ -359,7 +359,7 @@ private val SALE_CLOCK: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm")
 private fun BeforeStep(ui: TillCloseUi, model: TillCloseViewModel) {
     val w = ui.wizard
     var abort by remember { mutableStateOf<CounterSale?>(null) }
-    Section(stringResource(R.string.tc_sales_title)) {
+    StepCard(stringResource(R.string.tc_sales_title)) {
         when {
             w.openSales == null -> Unit
             w.sales.isEmpty() -> Text(stringResource(R.string.tc_sales_none), color = MaterialTheme.colorScheme.primary)
@@ -375,7 +375,7 @@ private fun BeforeStep(ui: TillCloseUi, model: TillCloseViewModel) {
             }
         }
     }
-    Section(stringResource(R.string.tc_drivers_title)) {
+    StepCard(stringResource(R.string.tc_drivers_title)) {
         if (w.cashUp != null && w.people.isEmpty()) Text(stringResource(R.string.tc_drivers_none))
         for (person in w.people) {
             val name = person.driver.label?.takeIf { it.isNotBlank() } ?: stringResource(R.string.cash_up_nobody)
@@ -424,7 +424,7 @@ private fun CardsStep(ui: TillCloseUi, names: List<CardTerminal>, model: TillClo
     for (line in w.phones) {
         val id = line.terminal.id ?: continue
         val name = phoneName(context, names, line)
-        Section(name) {
+        StepCard(name) {
             Text(stringResource(R.string.card_reconcile_booked, CashUpText.euro(CounterSales.euros(line.booked))))
             val reason = w.skipped[id]
             if (reason != null) {
@@ -436,7 +436,7 @@ private fun CardsStep(ui: TillCloseUi, names: List<CardTerminal>, model: TillClo
                     modifier = Modifier.fillMaxWidth(),
                 )
                 TextButton(onClick = { model.skip(id, null) }) { Text(stringResource(R.string.tc_phone_unskip)) }
-                return@Section
+                return@StepCard
             }
             PhoneReport(ui, line, model)
             if (r != null) {
@@ -567,7 +567,7 @@ private fun SafeStep(w: TillCloseWizard, names: List<CardTerminal>, model: TillC
         supportingText = { w.left?.takeIf { Kassenbuch.closeAllowed(counted, toSafe) }?.let { Text(stringResource(R.string.kb_left, CashUpText.euro(it))) } },
         modifier = Modifier.fillMaxWidth(),
     )
-    Section(stringResource(R.string.tc_summary)) {
+    StepCard(stringResource(R.string.tc_summary)) {
         for (line in w.phones) {
             val name = phoneName(context, names, line)
             val d = line.difference
