@@ -1434,7 +1434,7 @@
     <string name="invoice_needs_address">Above 250 € the invoice needs the address.</string>
     <string name="invoice_not_delivered">Only a paid sale that was not taken back gets an invoice.</string>
     <string name="invoice_already">This sale has an invoice already, to someone else.</string>
-    <string name="card_reconcile_title">S-POS check</string>
+    <string name="card_reconcile_title">S-POS-Abgleich</string>
     <string name="card_reconcile_intro">On each S-POS phone open Transaktionen and type in the day\'s total, tips included.</string>
     <string name="card_reconcile_no_phones">No S-POS phone took money today.</string>
     <string name="card_reconcile_booked">Till: %1$s</string>
@@ -1457,7 +1457,7 @@
     <string name="card_check_on_phone">Card in the till on this phone (%1$d)</string>
     <string name="card_check_no_phone">Card with no phone named (%1$d)</string>
     <string name="card_check_none">None.</string>
-    <string name="card_reconcile_needs_update">The S-POS check comes with the server update (%1$s).</string>
+    <string name="card_reconcile_needs_update">The S-POS-Abgleich comes with the server update (%1$s).</string>
     <string name="card_reconcile_bad_value">Not saved: the amount, the phone or the day is not accepted.</string>
     <string name="card_reconcile_key_reused">Not saved: type the amount again.</string>
     <string name="card_hint_wrong_phone">%1$s booked on %2$s but charged on %3$s? Wrong phone picked.</string>
@@ -1483,7 +1483,7 @@
     <!-- Kasse schließen as a guided dialog (docs/proposals/kasse-schliessen). -->
     <string name="tc_step">Step %1$d of 4 · %2$s</string>
     <string name="tc_step_before">Before counting</string>
-    <string name="tc_step_cards">S-POS check</string>
+    <string name="tc_step_cards">S-POS-Abgleich</string>
     <string name="tc_step_count">Count the cash</string>
     <string name="tc_step_safe">Safe</string>
     <string name="tc_next">Next</string>
