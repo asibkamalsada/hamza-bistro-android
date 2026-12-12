@@ -212,10 +212,7 @@ class TillCloseViewModel(application: Application) : AndroidViewModel(applicatio
 
     fun goTo(step: TillCloseStep) = edit { it.goTo(step) }
 
-    /**
-     * The count with the note first, when there is one to say (the close's
-     * own count has none), then the close as ever: cash_book_close.
-     */
+    /** The close as ever, cash_book_close, with what is to be said as the count's note (p_note). */
     fun close() {
         val s = _state.value
         val w = s.wizard
@@ -228,12 +225,10 @@ class TillCloseViewModel(application: Application) : AndroidViewModel(applicatio
         _state.update { it.copy(busy = true, error = null) }
         viewModelScope.launch {
             var failed = false
-            val fail: (String) -> Unit = { e -> failed = true; _state.update { it.copy(busy = false, error = e) } }
-            if (note != null) {
-                attempt(app, fail) { graph.kassenbuch.add(w.countId(s.closeId, note), CashBookKind.COUNT, counted, note, null) }
-                if (failed) return@launch
-            }
-            val drawer = attempt(app, fail) { graph.kassenbuch.close(s.closeId, counted, toSafe) }
+            val drawer =
+                attempt(app, { e -> failed = true; _state.update { it.copy(busy = false, error = e) } }) {
+                    graph.kassenbuch.close(s.closeId, counted, toSafe, note)
+                }
             if (failed || drawer == null) return@launch
             _state.update { it.copy(busy = false, drawer = drawer, done = toSafe to left) }
         }

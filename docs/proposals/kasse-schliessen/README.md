@@ -113,16 +113,15 @@ flowchart TD
 
 ## Wie es gebaut ist
 
-- Keine Datenbankänderung. Am Ende ruft der Dialog dasselbe
-  `cash_book_close(id, counted, to_safe)` wie bisher. Die Close-ID entsteht
-  beim Öffnen des Dialogs, also bucht ein doppelter Tipp weiterhin nur
-  einmal.
-- **Die Notiz**: `cash_book_close` nimmt keine Notiz. Gibt es etwas zu
-  sagen (Fahrer unterwegs, Handy übersprungen, Differenzen, Kommentare),
-  bucht der Dialog direkt davor eine Zählung mit dieser Notiz
-  (`cash_book_add`, Art `count`, derselbe Betrag). Die Zählung des
-  Abschlusses zeigt dann 0,00 € Differenz; die Differenz steht bei der
-  Zählung mit der Notiz im Kassenbuch.
+- Am Ende ruft der Dialog `cash_book_close(id, counted, to_safe)` wie
+  bisher. Die Close-ID entsteht beim Öffnen des Dialogs, also bucht ein
+  doppelter Tipp weiterhin nur einmal.
+- **Die Notiz**: Gibt es etwas zu sagen (Fahrer unterwegs, Handy
+  übersprungen, Differenzen, Kommentare), geht es als `p_note` mit
+  `cash_book_close` in die Zählung des Abschlusses. `p_note` kommt mit
+  hamza-bistro-web#286 (`20261212120000_kasse_close_reminder`); diese
+  Datenbankänderung muss vor der App live sein. Ohne Notiz schickt die App
+  die vier Argumente wie bisher.
 - `core`: `TillCloseWizard`, eine Zustandsmaschine (Schritt, was ihn sperrt,
   Weiter erlaubt?, die Notiz), mit JVM-Tests (`TillCloseWizardTest`).
 - `app`: `TillCloseDialog.kt` als `Dialog(usePlatformDefaultWidth = false,

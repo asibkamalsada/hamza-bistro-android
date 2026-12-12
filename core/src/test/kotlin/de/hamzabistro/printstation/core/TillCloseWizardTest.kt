@@ -273,12 +273,4 @@ class TillCloseWizardTest {
         val w = loaded().skip(1, "x".repeat(400))
         assertEquals(Kassenbuch.NOTE_MAX, w.note(words, ::names)!!.length)
     }
-
-    @Test fun `the count with the note has an id of its own, the same for the same count`() {
-        val w = atCount().counted("410")
-        assertEquals(w.countId("close-1", "n"), w.countId("close-1", "n"))
-        assertNotEquals(w.countId("close-1", "n"), w.countId("close-2", "n"))
-        assertNotEquals(w.countId("close-1", "n"), w.counted("411").countId("close-1", "n"))
-        assertNotEquals(w.countId("close-1", "n"), w.countId("close-1", "m"))
-    }
 }

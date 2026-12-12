@@ -1,12 +1,11 @@
 package de.hamzabistro.printstation.core
 
-import java.util.UUID
 import kotlin.math.abs
 
 // "Kasse schließen" as a guided dialog (docs/proposals/kasse-schliessen):
 // four steps, and "Weiter" only once a step is done. The database still
-// decides the close itself (cash_book_close, as before); what this adds is
-// what the app asks first. Nothing here is kept: after a reopen the dialog
+// decides the close itself (cash_book_close, as before, with the note as
+// p_note); what this adds is what the app asks first. Nothing here is kept: after a reopen the dialog
 // starts over.
 //
 // 1. Open counter sales are finished or aborted; each driver's cash is
@@ -262,14 +261,6 @@ data class TillCloseWizard(
         countComment.trim().takeIf { it.isNotEmpty() }?.let { parts += words.count.replace("{comment}", it) }
         return parts.joinToString("; ").take(Kassenbuch.NOTE_MAX).takeIf { it.isNotEmpty() }
     }
-
-    /**
-     * The id of the count booked with the note before the close: made from
-     * the close's id, the amount and the note, so a tap again books it once,
-     * and another count after going back is an entry of its own.
-     */
-    fun countId(closeId: String, note: String): String =
-        UUID.nameUUIDFromBytes("$closeId:count:${countedValue}:$note".toByteArray()).toString()
 
     companion object {
         /** From 5,00 € off, the count is asked again. */

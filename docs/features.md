@@ -368,9 +368,10 @@ Each entry has an icon of its own.
   float (what the last close left, else 85 €) to the safe, a summary, and
   **Lege … in den Tresor**, which is `cash_book_close` as before. A driver
   still out, a phone skipped, the differences and the comments go into
-  the note of a count booked just before the close (`cash_book_add`; the
-  close's own count has no note). The S-POS rule is the app's only: the
-  database never asks for it. After **Wieder öffnen** the whole dialog
+  the close's count as its note (`cash_book_close`'s `p_note`,
+  hamza-bistro-web `20261212120000_kasse_close_reminder.sql`; without a
+  note the close sends the four arguments it always had). The S-POS rule
+  is the app's only: the database never asks for it. After **Wieder öffnen** the whole dialog
   runs again.
   **Wieder öffnen** for a customer after closing. The Kasse takes no real
   sale before the float or after the close: its bar says so, with a

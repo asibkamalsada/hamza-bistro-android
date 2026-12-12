@@ -157,6 +157,8 @@ class KassenbuchTest {
         assertEquals(JsonPrimitive(412.3), body["p_counted"])
         assertEquals(JsonPrimitive(327.3), body["p_to_safe"])
         assertEquals("device-0001", body["p_device"]!!.jsonObject["id"]!!.jsonPrimitive.content)
+        // No note: the four arguments a close always had.
+        assertFalse("p_note" in body)
         assertEquals(1.0, got.closed!!.difference)
         assertEquals(85.0, got.closed.left)
         assertEquals(85.5, got.carry)
@@ -170,6 +172,28 @@ class KassenbuchTest {
         assertEquals(
             Kassenbuch.OPEN_CLOSE_MIGRATION,
             assertFailsWith<NeedsServerUpdateException> { backend.reopen() }.migration,
+        )
+    }
+
+    @Test
+    fun `a close with a note sends it as p_note, trimmed and cut to the column`() = runBlocking<Unit> {
+        test.token("access-1", "refresh-1")
+        test.reply(200, """{"day":"2026-12-12","opening":85,"expected":85,"opened":true,"closed":{"id":"k-2"}}""")
+        backend.close("k-2", 412.3, 327.3, note = "  S-POS 2 nicht abgeglichen: Akku leer ")
+        assertEquals("S-POS 2 nicht abgeglichen: Akku leer", sentBody()["p_note"]!!.jsonPrimitive.content)
+
+        val long = Kassenbuch.closeBody("k-3", 10.0, 0.0, device, "x".repeat(400))
+        assertEquals(Kassenbuch.NOTE_MAX, long["p_note"]!!.jsonPrimitive.content.length)
+        assertFalse("p_note" in Kassenbuch.closeBody("k-4", 10.0, 0.0, device, "   "))
+    }
+
+    @Test
+    fun `a close with a note on a database before p_note asks for the update`() = runBlocking<Unit> {
+        test.token("access-1", "refresh-1")
+        test.reply(404, """{"code":"PGRST202","message":"Could not find the function"}""")
+        assertEquals(
+            Kassenbuch.CLOSE_NOTE_MIGRATION,
+            assertFailsWith<NeedsServerUpdateException> { backend.close("k-5", 10.0, 0.0, note = "Fahrer unterwegs") }.migration,
         )
     }
 
