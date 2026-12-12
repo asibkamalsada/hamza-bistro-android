@@ -61,13 +61,13 @@ import java.util.UUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
-// The Tagesabgleich of the S-POS phones (#111): each phone's day total as
+// The S-POS-Abgleich (#111): each phone's day total as
 // S-POS shows it, held against what the till booked on it. Shown at Kasse
 // schließen and in the Kassensturz. A difference is red, with the likely
 // cause, and never blocks the close.
 
 /**
- * The Tagesabgleich of [day] (today as the database counts it when null).
+ * The S-POS-Abgleich of [day] (today as the database counts it when null).
  * Reads the day's sums and reports itself, so it is one line in a screen.
  */
 @Composable
