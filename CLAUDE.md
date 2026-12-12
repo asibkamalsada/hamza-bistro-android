@@ -60,5 +60,6 @@ In the same pull request as the code: update the `docs/` file for the area
 change the website's glossary (a web pull request) when a shared term
 appears or changes meaning.
 
-Before building something non-trivial, `/grill-me` walks through the plan
-one question at a time.
+Before building something non-trivial, run `/grill-with-docs` (from the
+`mattpocock-skills` plugin). It questions the plan one decision at a time and
+updates the glossary and ADRs as you go.
