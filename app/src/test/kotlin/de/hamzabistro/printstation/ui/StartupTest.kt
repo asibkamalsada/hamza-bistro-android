@@ -58,8 +58,9 @@ class StartupTest {
                 KassenbuchViewModel(app),
                 ReportViewModel(app),
                 TillViewModel(app),
+                TillCloseViewModel(app),
             )
-        check(made.size == 11)
+        check(made.size == 12)
     }
 
     @Test

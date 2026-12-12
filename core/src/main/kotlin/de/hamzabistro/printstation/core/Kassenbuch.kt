@@ -209,6 +209,9 @@ object Kassenbuch {
     /** The server update that brought opening and closing the till. */
     const val OPEN_CLOSE_MIGRATION = "20261204100000_kasse_open_close"
 
+    /** The server update that gave cash_book_close a note (p_note) and the reminders to close. */
+    const val CLOSE_NOTE_MIGRATION = "20261212120000_kasse_close_reminder"
+
     /** The server update that made "Kasse öffnen" one tap, a day nobody closed included. */
     const val ONE_TAP_OPEN_MIGRATION = "20261206220000_kasse_open_one_tap"
 
@@ -293,8 +296,8 @@ object Kassenbuch {
         return MorningOpen(amount, maxOf(0.0, cents(amount - USUAL_FLOAT)))
     }
 
-    /** What to offer for the safe: all but the usual float. */
-    fun toSafeSuggestion(counted: Double?): Double? = counted?.let { maxOf(0.0, cents(it - USUAL_FLOAT)) }
+    /** What to offer for the safe: all but the float, the usual one unless said. */
+    fun toSafeSuggestion(counted: Double?, float: Double = USUAL_FLOAT): Double? = counted?.let { maxOf(0.0, cents(it - float)) }
 
     /** Mirrors cash_book_close()'s HB508: counted 0,00 to 10 000,00 €, to the safe 0,00 to counted, cents. */
     fun closeAllowed(counted: Double?, toSafe: Double?): Boolean {
@@ -306,12 +309,18 @@ object Kassenbuch {
     /** Whether the till can be closed now, as the app knows it. */
     fun canClose(drawer: CashDrawer?): Boolean = drawer?.opened != null && drawer.opening != null && drawer.closed == null
 
-    fun closeBody(id: String, counted: Double, toSafe: Double, device: CounterDevice): JsonObject =
+    /**
+     * The close's arguments. [note] (the count's note, CLOSE_NOTE_MIGRATION)
+     * only when there is one: without it, the four a close always had, so a
+     * database before it still closes.
+     */
+    fun closeBody(id: String, counted: Double, toSafe: Double, device: CounterDevice, note: String? = null): JsonObject =
         buildJsonObject {
             put("p_id", id)
             put("p_counted", counted)
             put("p_to_safe", toSafe)
             put("p_device", device.toJson())
+            note?.trim()?.take(NOTE_MAX)?.takeIf { it.isNotEmpty() }?.let { put("p_note", it) }
         }
 
     /** The difference a count of [counted] would book. */
@@ -370,8 +379,11 @@ interface KassenbuchBackend {
     /** Books an entry, today. The same [id] again is the same entry. */
     suspend fun add(id: String, kind: CashBookKind, amount: Double, note: String?, place: CashBookPlace?): CashBookEntry
 
-    /** Closes the till for the evening: the count, [toSafe] to the safe. The same [id] again is the same close. */
-    suspend fun close(id: String, counted: Double, toSafe: Double): CashDrawer
+    /**
+     * Closes the till for the evening: the count, with [note] when there is
+     * one, and [toSafe] to the safe. The same [id] again is the same close.
+     */
+    suspend fun close(id: String, counted: Double, toSafe: Double, note: String? = null): CashDrawer
 
     /** Reopens today's closed till. */
     suspend fun reopen(): CashDrawer
@@ -426,8 +438,12 @@ class SupabaseKassenbuchBackend internal constructor(private val rest: SupabaseR
         return json.decodeFromString(CashBookEntry.serializer(), text)
     }
 
-    override suspend fun close(id: String, counted: Double, toSafe: Double): CashDrawer =
-        drawerOf { rest.rpc("cash_book_close", Kassenbuch.closeBody(id, counted, toSafe, device())) }
+    override suspend fun close(id: String, counted: Double, toSafe: Double, note: String?): CashDrawer {
+        val body = Kassenbuch.closeBody(id, counted, toSafe, device(), note)
+        // With a note, a database without p_note is missing the newer update.
+        val migration = if ("p_note" in body) Kassenbuch.CLOSE_NOTE_MIGRATION else Kassenbuch.OPEN_CLOSE_MIGRATION
+        return drawerOf(migration) { rest.rpc("cash_book_close", body) }
+    }
 
     override suspend fun reopen(): CashDrawer =
         drawerOf { rest.rpc("cash_book_reopen", buildJsonObject { put("p_device", device().toJson()) }) }

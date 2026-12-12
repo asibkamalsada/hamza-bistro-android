@@ -15,6 +15,8 @@ import de.hamzabistro.printstation.R
 import de.hamzabistro.printstation.alarm.AlarmController
 import de.hamzabistro.printstation.core.QueueState
 import de.hamzabistro.printstation.core.SignedOutException
+import de.hamzabistro.printstation.core.TillCloseReminderTracker
+import java.time.Instant
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.coroutineScope
@@ -171,6 +173,15 @@ class ShiftService : LifecycleService() {
                     // It catches its own failures; should one slip through, the shift goes on.
                     if (e is CancellationException) throw e
                     graph.logger.warn("The update check stopped", e)
+                }
+            }
+            // "Kasse schließen": each reminder the database writes, once, as an ordinary notification.
+            launch {
+                val tracker = TillCloseReminderTracker()
+                graph.liveTillCloseReminders.collect { state ->
+                    for (reminder in tracker.next(state.recent, Instant.now())) {
+                        StationNotifications.tillClose(this@ShiftService, reminder)
+                    }
                 }
             }
             AlarmController(this@ShiftService, graph).run(queue)

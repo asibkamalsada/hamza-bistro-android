@@ -350,13 +350,29 @@ Each entry has an icon of its own.
   for). Each entry that moves money is signed by the TSE as a Beleg of its
   own; nothing is changed afterwards. From `cash_book_add()` and
   `cash_up().drawer` (hamza-bistro-web `20261128130000_kassenbuch.sql`); the
-  site's `/orders` has the same under the Kassensturz. The close form says
-  what the Kassensturz counts in cash, so a driver still holding some hands
-  it in before the count.
+  site's `/orders` has the same under the Kassensturz.
   **Kasse öffnen / schließen** (hamza-bistro-web
   `20261204100000_kasse_open_close.sql`): the float opens the till (what
-  the last close left is filled in, else 85 €); **Kasse schließen** counts
-  the drawer and sends all but 85 € (changeable) to the safe in one go;
+  the last close left is filled in, else 85 €); **Kasse schließen** opens
+  a dialog over the whole screen (`TillCloseDialog`, its rules in core's
+  `TillCloseWizard`; [proposal](proposals/kasse-schliessen/README.md)).
+  Tapping beside it does nothing, ✕ and Back ask first, and **Weiter** waits
+  until the step is done: (1) open counter sales finished or aborted, each
+  driver's cash ticked off as handed in or still out; (2) the
+  **S-POS-Abgleich** for every phone with card money today — its total
+  typed (filled in only with the phone's own last report of the day, never
+  the till's amount), or the phone skipped with a reason; every difference
+  ticked off, one of 20 € or more with a comment; (3) the cash counted, the
+  expected amount shown but the field empty: 5 € off asks **Nochmal
+  zählen** or **Stimmt so**, 20 € off needs a comment; (4) all but the
+  float (what the last close left, else 85 €) to the safe, a summary, and
+  **Lege … in den Tresor**, which is `cash_book_close` as before. A driver
+  still out, a phone skipped, the differences and the comments go into
+  the close's count as its note (`cash_book_close`'s `p_note`,
+  hamza-bistro-web `20261212120000_kasse_close_reminder.sql`; without a
+  note the close sends the four arguments it always had). The S-POS rule
+  is the app's only: the database never asks for it. After **Wieder öffnen** the whole dialog
+  runs again.
   **Wieder öffnen** for a customer after closing. The Kasse takes no real
   sale before the float or after the close: its bar says so, with a
   **Kassenbuch** button beside it, and a refusal names the Kassenbuch. The
@@ -559,6 +575,16 @@ decides, every few seconds and on every change of the queue:
   tablet. Not for what was
   already packed when the device started listening, and not twice for a
   bag unpacked and packed again within two minutes.
+- **Kasse schließen**: 15 minutes before the day's closing time, and again
+  15 minutes after it, while the till is open, the database writes a row to
+  `till_close_reminders` (hamza-bistro-web
+  `20261212120000_kasse_close_reminder.sql`). A device on shift watches it
+  (Realtime, a poll every two minutes underneath; `TillCloseReminderWatch`)
+  and shows each reminder once as an ordinary notification on its own
+  channel ("Kasse schließen"), never the alarm. The later one replaces the
+  earlier; one more than 30 minutes old when read is not shown. Nothing
+  personal is in it, so it shows on the lock screen. A tap opens the
+  Kassenbuch with the close dialog; closing the till takes it off.
 
 The full-screen alarm shows the order number, what to cook and the total
 — never the customer's name, phone or address, which stay behind the lock

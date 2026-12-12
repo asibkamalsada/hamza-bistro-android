@@ -77,13 +77,16 @@ fun StaffApp(staff: StaffViewModel, main: MainViewModel, focus: StateFlow<String
     val leaving = remember { Leaving() }
     if (screen != StaffScreen.QUEUE) BackHandler(onBack = back)
     // "Neue Reklamation" tapped: the list, not the queue; "Schlechte
-    // Bewertung": the history, where the stars are.
+    // Bewertung": the history, where the stars are; "Kasse schließen": the
+    // Kassenbuch, which opens the close dialog.
     val asked by focus.collectAsStateWithLifecycle()
+    var askClose by remember { mutableStateOf(false) }
     LaunchedEffect(asked) {
         val target =
             when (asked) {
                 ISSUES_FOCUS -> StaffScreen.ISSUES
                 HISTORY_FOCUS -> StaffScreen.HISTORY
+                TILL_CLOSE_FOCUS -> StaffScreen.KASSENBUCH.also { askClose = true }
                 else -> return@LaunchedEffect
             }
         screen = target
@@ -120,7 +123,8 @@ fun StaffApp(staff: StaffViewModel, main: MainViewModel, focus: StateFlow<String
                 StaffScreen.QUEUE -> QueueScreen(staff, focus, onFocused, onOpen = { screen = it }, navigation = navigation)
                 StaffScreen.HISTORY -> HistoryScreen(staff, navigation)
                 StaffScreen.ISSUES -> IssuesScreen(navigation)
-                StaffScreen.KASSENBUCH -> KassenbuchScreen(navigation, onOpen = { screen = it })
+                StaffScreen.KASSENBUCH ->
+                    KassenbuchScreen(navigation, onOpen = { screen = it }, askClose = askClose, onAskedClose = { askClose = false })
                 StaffScreen.KASSENAUSFALL -> KassenausfallScreen(navigation, onOpen = { screen = it })
                 StaffScreen.REPORT -> ReportScreen(navigation)
                 StaffScreen.NACHSCHAU -> NachschauScreen(navigation)
@@ -175,3 +179,6 @@ const val ISSUES_FOCUS = "#issues"
 
 /** What a notification asks to focus to open "Letzte Bestellungen". */
 const val HISTORY_FOCUS = "#history"
+
+/** What the "Kasse schließen" reminder asks to focus: the Kassenbuch, with the close dialog open. */
+const val TILL_CLOSE_FOCUS = "#till-close"

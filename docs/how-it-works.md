@@ -73,7 +73,7 @@ the app logs it.
 - [`core/`](../core) — plain Kotlin, tested on the JVM: Supabase Auth
   (`SupabaseAuth`, `SessionManager`), the queue (`StaffOrder`,
   `StaffQueue`, `Eta`, `SupabaseStaffBackend`, `OrderQueue`), the history
-  and takings (`History`), the Kassensturz (`CashUp`), the Auswertung (`Report`, `Growth`), the Kassen-Nachschau (`Nachschau`), the Kassenbuch (`Kassenbuch`), the Kassenausfall (`Kassenausfall`), opening and closing the shop, closures and the
+  and takings (`History`), the Kassensturz (`CashUp`), the Auswertung (`Report`, `Growth`), the Kassen-Nachschau (`Nachschau`), the Kassenbuch (`Kassenbuch`) and its evening close (`TillCloseWizard`, the reminder `TillCloseReminders`), the Kassenausfall (`Kassenausfall`), opening and closing the shop, closures and the
   week (`ShopHours`, `SupabaseShopBackend`), the menu, choices and
   ingredients and editing them (`Menu`, `MenuEditing`, `Allergens`, `DrinkVolume`, `PhotoCrop`),
   phone and walk-in orders (`PhoneOrder`), what the Kasse shows first (`Bestsellers`), the caller's number and the

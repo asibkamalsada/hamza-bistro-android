@@ -63,8 +63,8 @@ import kotlinx.coroutines.launch
 
 // The S-POS-Abgleich (#111): each phone's day total as
 // S-POS shows it, held against what the till booked on it. Shown at Kasse
-// schließen and in the Kassensturz. A difference is red, with the likely
-// cause, and never blocks the close.
+// schließen (TillCloseDialog) and in the Kassensturz. A difference is red,
+// with the likely cause; the close dialog has each one ticked off.
 
 /**
  * The S-POS-Abgleich of [day] (today as the database counts it when null).
@@ -222,7 +222,7 @@ private fun PhoneLine(
  * till booked on the phone in the order taken, then card sales with no phone.
  */
 @Composable
-private fun CheckListDialog(list: CardCheckList, name: String, onDismiss: () -> Unit) {
+internal fun CheckListDialog(list: CardCheckList, name: String, onDismiss: () -> Unit) {
     // Null while no S-POS total is typed: the list alone, to hold against S-POS by eye.
     val difference = list.line.difference
     val amount = CashUpText.euro(CounterSales.euros(kotlin.math.abs(difference ?: 0L)))
@@ -291,15 +291,15 @@ private fun Summary(r: CardReconciliation) {
     Text(text, fontWeight = FontWeight.SemiBold, color = if (r.ok) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error)
 }
 
-private fun signedEuro(cents: Long): String {
+internal fun signedEuro(cents: Long): String {
     val euro = CashUpText.euro(CounterSales.euros(cents))
     return if (cents > 0) "+$euro" else euro
 }
 
-private fun phoneName(context: Context, names: List<CardTerminal>, line: CardLine): String =
+internal fun phoneName(context: Context, names: List<CardTerminal>, line: CardLine): String =
     CardTerminals.name(names, line.terminal.id) ?: line.terminal.name ?: context.getString(R.string.card_reconcile_phone, line.terminal.id ?: 0)
 
-private fun hintText(context: Context, names: List<CardTerminal>, r: CardReconciliation, hint: CardHint): String {
+internal fun hintText(context: Context, names: List<CardTerminal>, r: CardReconciliation, hint: CardHint): String {
     fun name(id: Int?): String =
         r.lines.firstOrNull { it.terminal.id == id }?.let { phoneName(context, names, it) }
             ?: context.getString(R.string.card_reconcile_phone, id ?: 0)
@@ -319,7 +319,7 @@ private fun hintText(context: Context, names: List<CardTerminal>, r: CardReconci
     return if (orders.isEmpty()) text else context.getString(R.string.card_hint_orders, text, orders)
 }
 
-private fun reportFailure(context: Context, e: Exception): String =
+internal fun reportFailure(context: Context, e: Exception): String =
     when ((e as? CardReportException)?.reason) {
         CardReportError.BAD_VALUE -> context.getString(R.string.card_reconcile_bad_value)
         CardReportError.KEY_REUSED -> context.getString(R.string.card_reconcile_key_reused)

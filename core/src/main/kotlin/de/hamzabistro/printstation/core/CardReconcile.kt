@@ -15,9 +15,11 @@ import okhttp3.OkHttpClient
 // at Kasse schließen, each S-POS phone's day total (S-POS → Transaktionen,
 // the day's sum, Trinkgeld included) is typed in and held against what the
 // till booked on that phone (cash_up().card_terminals, tips in, Stornos
-// out). A difference never blocks the close. It is shown in red, with the
-// sales that most likely explain it. A total may be entered later for any
-// past day, never a future one (hamza-bistro-web ADR 0012).
+// out). It is shown in red, with the sales that most likely explain it. A
+// total may be entered later for any past day, never a future one
+// (hamza-bistro-web ADR 0012). The database never blocks the close on it;
+// the app's close dialog (TillCloseWizard) has every phone reported or
+// skipped with a reason, and every difference ticked off.
 
 /** One phone's day total as S-POS showed it, as card_report_add() and card_reports_of() give it. */
 @Serializable

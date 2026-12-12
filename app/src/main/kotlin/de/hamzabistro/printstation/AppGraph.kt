@@ -35,6 +35,9 @@ import de.hamzabistro.printstation.core.PrinterException
 import de.hamzabistro.printstation.core.QueueState
 import de.hamzabistro.printstation.core.RatingWatch
 import de.hamzabistro.printstation.core.RatingsState
+import de.hamzabistro.printstation.core.SupabaseTillCloseReminderBackend
+import de.hamzabistro.printstation.core.TillCloseReminderWatch
+import de.hamzabistro.printstation.core.TillCloseRemindersState
 import de.hamzabistro.printstation.core.Reprints
 import de.hamzabistro.printstation.core.SessionManager
 import de.hamzabistro.printstation.core.SignedOutException
@@ -227,6 +230,9 @@ class AppGraph(context: Context) {
     /** The customers' ratings: stars in the history, a chime for a bad one (hamza-bistro-web#89). */
     val ratings = SupabaseRatingsBackend(config, http, sessions)
 
+    /** The reminders to close the till (hamza-bistro-web 20261212120000_kasse_close_reminder). */
+    val tillCloseReminders = SupabaseTillCloseReminderBackend(config, http, sessions)
+
     /** The monitoring: the lines above the queue and "Überwachung" (hamza-bistro-web#92). */
     val ops = SupabaseOpsBackend(config, http, sessions)
 
@@ -362,6 +368,24 @@ class AppGraph(context: Context) {
 
     /** The last day's ratings as read, kept fresh for as long as it is collected. */
     val liveRatings: Flow<RatingsState> = merge(ratingRunner, ratingWatch.state)
+
+    // -----------------------------------------------------------------------
+    // The reminders to close the till
+    // -----------------------------------------------------------------------
+
+    /** The fresh reminders to close the till, for the shift's notification. */
+    val tillCloseReminderWatch = TillCloseReminderWatch(tillCloseReminders, logger)
+
+    /** Keeps [tillCloseReminderWatch] reading while anybody collects [liveTillCloseReminders], as [ratingRunner] does. */
+    private val tillCloseReminderRunner =
+        signedInRunner("The till close reminders") {
+                tillCloseReminderWatch.reset()
+                tillCloseReminderWatch.run(realtime.changes(OrdersRealtime.Watch.TILL_CLOSE))
+            }
+            .shareIn(scope, SharingStarted.WhileSubscribed(5_000))
+
+    /** The fresh reminders as read, kept fresh for as long as it is collected: on shift. */
+    val liveTillCloseReminders: Flow<TillCloseRemindersState> = merge(tillCloseReminderRunner, tillCloseReminderWatch.state)
 
     // -----------------------------------------------------------------------
     // The calls
