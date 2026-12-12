@@ -114,7 +114,8 @@ no longer needed; delete its row in `print_accounts` (or the account).
 ## Building
 
 The APK is built by CI ([`.github/workflows/android.yml`](../.github/workflows/android.yml))
-on every push: the debug APK is attached to each run.
+for every pull request and every push to `main`: the debug APK is attached to
+each run. A branch without a pull request is not built.
 
 For the release APK, add the release key to the repository's secrets once:
 
