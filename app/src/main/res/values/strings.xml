@@ -1528,4 +1528,10 @@
     <string name="tc_done_title">Till closed</string>
     <string name="tc_done_text">Put %1$s in the safe now. %2$s stays in the drawer.</string>
     <string name="tc_done">Done</string>
+    <!-- The reminder to close the till (hamza-bistro-web 20261212120000_kasse_close_reminder). -->
+    <string name="channel_till_close">Close the till</string>
+    <string name="channel_till_close_description">A reminder around closing time while the till is still open. Tapping it opens Kasse schließen.</string>
+    <string name="till_close_reminder_title">Close the till</string>
+    <string name="till_close_reminder_before">Closing time is %1$s. Close the till then: tap here.</string>
+    <string name="till_close_reminder_after">Closing time was %1$s and the till is still open. Tap here to close it.</string>
 </resources>

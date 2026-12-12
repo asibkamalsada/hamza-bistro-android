@@ -1527,4 +1527,10 @@
     <string name="tc_done_title">Kasse geschlossen</string>
     <string name="tc_done_text">Jetzt %1$s in den Tresor legen. %2$s bleiben in der Kasse.</string>
     <string name="tc_done">Fertig</string>
+    <!-- Die Erinnerung, die Kasse zu schließen (hamza-bistro-web 20261212120000_kasse_close_reminder). -->
+    <string name="channel_till_close">Kasse schließen</string>
+    <string name="channel_till_close_description">Eine Erinnerung zur Schließzeit, solange die Kasse noch offen ist. Ein Tipp öffnet „Kasse schließen“.</string>
+    <string name="till_close_reminder_title">Kasse schließen</string>
+    <string name="till_close_reminder_before">Um %1$s ist Schluss. Dann die Kasse schließen: hier tippen.</string>
+    <string name="till_close_reminder_after">Schluss war um %1$s, die Kasse ist noch offen. Zum Schließen hier tippen.</string>
 </resources>

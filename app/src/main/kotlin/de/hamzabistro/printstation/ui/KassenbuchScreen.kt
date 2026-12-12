@@ -58,6 +58,7 @@ import de.hamzabistro.printstation.core.Kassenausfall
 import de.hamzabistro.printstation.core.Kassenbuch
 import de.hamzabistro.printstation.core.TillClosing
 import de.hamzabistro.printstation.core.TillOutage
+import de.hamzabistro.printstation.station.StationNotifications
 import java.time.Instant
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -236,6 +237,8 @@ class KassenbuchViewModel(application: Application) : AndroidViewModel(applicati
     /** The dialog closed the till: [drawer] is what the close answered. */
     fun closed(drawer: CashDrawer?) {
         _state.update { it.copy(closing = false, closedNow = true, drawer = drawer ?: it.drawer) }
+        // The reminder is answered.
+        StationNotifications.clearTillClose(app)
         load()
     }
 
@@ -563,13 +566,29 @@ private fun OutageNote(missing: List<Int>, onOpen: (StaffScreen) -> Unit) {
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun KassenbuchScreen(navigation: @Composable () -> Unit, onOpen: (StaffScreen) -> Unit = {}) {
+fun KassenbuchScreen(
+    navigation: @Composable () -> Unit,
+    onOpen: (StaffScreen) -> Unit = {},
+    askClose: Boolean = false,
+    onAskedClose: () -> Unit = {},
+) {
     val model: KassenbuchViewModel = viewModel()
     val state by model.state.collectAsStateWithLifecycle()
     val terminals by model.terminals.collectAsStateWithLifecycle()
     val context = LocalContext.current
     LaunchedEffect(Unit) { model.load() }
     val closing = state.drawer?.closed?.let { closedText(it) }
+    // The "Kasse schließen" reminder tapped: today, read, then the dialog if the till is open to close.
+    LaunchedEffect(askClose, state.day, state.today, state.loading, state.drawer) {
+        if (!askClose) return@LaunchedEffect
+        if (!state.isToday) {
+            model.showDay(model.today())
+            return@LaunchedEffect
+        }
+        if (state.loading || state.drawer == null) return@LaunchedEffect
+        if (!state.closing && Kassenbuch.canClose(state.drawer)) model.startClose()
+        onAskedClose()
+    }
     // The close itself: a dialog over the whole screen, step by step; out of the list, so scrolling never ends it.
     if (state.closing) TillCloseDialog(state.closeId, onCancel = model::cancelClose, onClosed = model::closed)
 

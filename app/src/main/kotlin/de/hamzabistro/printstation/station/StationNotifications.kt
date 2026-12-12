@@ -16,10 +16,12 @@ import de.hamzabistro.printstation.core.Problem
 import de.hamzabistro.printstation.core.QueueState
 import de.hamzabistro.printstation.core.StaffOrder
 import de.hamzabistro.printstation.core.StationStatus
+import de.hamzabistro.printstation.core.TillCloseReminder
 import de.hamzabistro.printstation.ui.Format
 import de.hamzabistro.printstation.ui.HISTORY_FOCUS
 import de.hamzabistro.printstation.ui.ISSUES_FOCUS
 import de.hamzabistro.printstation.ui.MainActivity
+import de.hamzabistro.printstation.ui.TILL_CLOSE_FOCUS
 import java.text.DateFormat
 import java.util.Date
 
@@ -46,6 +48,9 @@ object StationNotifications {
 
     /** "Schlechte Bewertung": about no queued order either. */
     private const val RATING_ID = 8
+
+    /** "Kasse schließen": the reminder before or after closing time, one at a time. */
+    private const val TILL_CLOSE_ID = 9
     private const val ORDER_IDS = 1_000
 
     private const val CHANNEL_RUNNING = "station"
@@ -54,6 +59,7 @@ object StationNotifications {
     private const val CHANNEL_KITCHEN = "kitchen"
     private const val CHANNEL_ORDERS = "orders"
     private const val CHANNEL_QUIET = "quiet"
+    private const val CHANNEL_TILL = "till_close"
 
     fun createChannels(context: Context) {
         val manager = context.getSystemService(NotificationManager::class.java)
@@ -83,6 +89,9 @@ object StationNotifications {
                     .apply { description = context.getString(R.string.channel_orders_description) },
                 NotificationChannel(CHANNEL_QUIET, context.getString(R.string.channel_quiet), NotificationManager.IMPORTANCE_LOW)
                     .apply { description = context.getString(R.string.channel_quiet_description) },
+                // An ordinary notification, never the alarm: the phone's own sound once.
+                NotificationChannel(CHANNEL_TILL, context.getString(R.string.channel_till_close), NotificationManager.IMPORTANCE_DEFAULT)
+                    .apply { description = context.getString(R.string.channel_till_close_description) },
             )
         )
     }
@@ -348,6 +357,36 @@ object StationNotifications {
     /** The street a driver reads once the phone is unlocked: the street line, without postcode and town. */
     private fun packedStreet(order: StaffOrder): String =
         order.street?.trim()?.takeIf { it.isNotEmpty() } ?: order.address.substringBefore(',').trim()
+
+    /**
+     * "Kasse schließen" (hamza-bistro-web 20261212120000): 15 minutes before
+     * closing time, or after it while the till is still open. A tap opens the
+     * close dialog. The later one takes the earlier one's place. Nothing
+     * personal in it, so it may show on the lock screen.
+     */
+    fun tillClose(context: Context, reminder: TillCloseReminder) {
+        val at = reminder.closeAt?.let { Format.clock(it) } ?: "–"
+        val text =
+            if (reminder.late) context.getString(R.string.till_close_reminder_after, at)
+            else context.getString(R.string.till_close_reminder_before, at)
+        val notification =
+            Notification.Builder(context, CHANNEL_TILL)
+                .setSmallIcon(R.drawable.ic_stat_bell)
+                .setContentTitle(context.getString(R.string.till_close_reminder_title))
+                .setContentText(text)
+                .setStyle(Notification.BigTextStyle().bigText(text))
+                .setCategory(Notification.CATEGORY_REMINDER)
+                .setVisibility(Notification.VISIBILITY_PUBLIC)
+                .setContentIntent(openApp(context, TILL_CLOSE_FOCUS))
+                .setAutoCancel(true)
+                .build()
+        notify(context, TILL_CLOSE_ID, notification)
+    }
+
+    /** Takes "Kasse schließen" off: the till was closed. */
+    fun clearTillClose(context: Context) {
+        runCatching { context.getSystemService(NotificationManager::class.java).cancel(TILL_CLOSE_ID) }
+    }
 
     /** Takes "Neue Reklamation" off: nothing is open any more. */
     fun clearIssues(context: Context) {

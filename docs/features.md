@@ -575,6 +575,16 @@ decides, every few seconds and on every change of the queue:
   tablet. Not for what was
   already packed when the device started listening, and not twice for a
   bag unpacked and packed again within two minutes.
+- **Kasse schließen**: 15 minutes before the day's closing time, and again
+  15 minutes after it, while the till is open, the database writes a row to
+  `till_close_reminders` (hamza-bistro-web
+  `20261212120000_kasse_close_reminder.sql`). A device on shift watches it
+  (Realtime, a poll every two minutes underneath; `TillCloseReminderWatch`)
+  and shows each reminder once as an ordinary notification on its own
+  channel ("Kasse schließen"), never the alarm. The later one replaces the
+  earlier; one more than 30 minutes old when read is not shown. Nothing
+  personal is in it, so it shows on the lock screen. A tap opens the
+  Kassenbuch with the close dialog; closing the till takes it off.
 
 The full-screen alarm shows the order number, what to cook and the total
 — never the customer's name, phone or address, which stay behind the lock
