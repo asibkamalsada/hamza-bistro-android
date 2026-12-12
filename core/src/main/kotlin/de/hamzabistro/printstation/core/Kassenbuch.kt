@@ -293,8 +293,8 @@ object Kassenbuch {
         return MorningOpen(amount, maxOf(0.0, cents(amount - USUAL_FLOAT)))
     }
 
-    /** What to offer for the safe: all but the usual float. */
-    fun toSafeSuggestion(counted: Double?): Double? = counted?.let { maxOf(0.0, cents(it - USUAL_FLOAT)) }
+    /** What to offer for the safe: all but the float, the usual one unless said. */
+    fun toSafeSuggestion(counted: Double?, float: Double = USUAL_FLOAT): Double? = counted?.let { maxOf(0.0, cents(it - float)) }
 
     /** Mirrors cash_book_close()'s HB508: counted 0,00 to 10 000,00 €, to the safe 0,00 to counted, cents. */
     fun closeAllowed(counted: Double?, toSafe: Double?): Boolean {

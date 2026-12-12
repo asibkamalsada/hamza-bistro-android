@@ -1,11 +1,14 @@
 # Vorschlag: „Kasse schließen“ als geführter Dialog
 
-Status: **Vorschlag**, noch kein App-Code. Erst nach dem OK des Inhabers wird er gebaut.
+Status: **entschieden und gebaut** (android#138). Die Entscheidungen des
+Inhabers stehen unten unter „Entschieden“.
 
 ![Ablauf im Prototyp](ablauf.gif)
 
 Zum Durchklicken: [`prototyp.html`](prototyp.html) im Browser öffnen, am besten in
-Handybreite. Die Zahlen sind ausgedacht und es wird nichts gebucht.
+Handybreite. Die Zahlen sind ausgedacht und es wird nichts gebucht. Der
+Prototyp zeigt den Ablauf; die App selbst ist `TillCloseDialog.kt`, die Regeln
+stehen in `core` (`TillCloseWizard`).
 
 ## Warum
 
@@ -23,8 +26,6 @@ Abends wird die Kasse oft nicht geschlossen. Heute läuft das so ab:
   **S-POS muss also heute *nicht* gezählt werden, damit die Kasse schließt.**
 - Ein noch offener Verkauf fällt erst auf, wenn man „Kasse schließen“ drückt
   (Fehler HB548), also nach dem Zählen.
-- Die erwartete Summe steht schon vor dem Zählen da. Dann wird leicht nur
-  abgeschrieben statt gezählt.
 
 ## Der Vorschlag
 
@@ -39,33 +40,37 @@ flowchart TD
 
     subgraph S1 [1 · Vor dem Zählen]
         S1a{Verkauf noch offen?}
-        S1a -- ja --> S1b[Verkauf anzeigen:<br/>abschließen oder abbrechen] --> S1a
+        S1a -- ja --> S1b[Verkauf anzeigen:<br/>in der Kasse abschließen oder abbrechen] --> S1a
         S1a -- nein --> S1c{Hat ein Fahrer<br/>noch Bargeld?}
-        S1c -- ja --> S1d[Pro Fahrer abhaken:<br/>„Abgegeben, liegt in der Schublade“] --> S1e
+        S1c -- ja --> S1d[Pro Fahrer: „Abgegeben“<br/>oder „Noch unterwegs“ → Notiz] --> S1e
         S1c -- nein --> S1e[Weiter]
     end
 
     S1 --> S2
-    subgraph S2 [2 · Kartenzahlungen S-POS]
-        S2a[Pro S-POS-Handy mit Umsatz:<br/>Tagessumme aus „Transaktionen“ eintippen] --> S2b{Gleich wie Kasse?}
+    subgraph S2 [2 · S-POS-Abgleich]
+        S2a[Pro S-POS-Handy mit Kartenumsatz heute:<br/>Tagessumme aus „Transaktionen“ eintippen] --> S2b{Gleich wie Kasse?}
         S2b -- ja --> S2c[✓ stimmt]
-        S2b -- nein --> S2d[Differenz + Prüfliste zeigen<br/>„Differenz gesehen“ abhaken]
-        S2a -. Handy nicht da .-> S2e[Grund angeben<br/>→ später im Kassensturz nachtragen]
+        S2b -- nein --> S2d[Differenz + Prüfliste<br/>„Differenz gesehen“ abhaken<br/>ab 20 € mit Kommentar]
+        S2a -. Handy nicht da .-> S2e[Grund Pflicht → Notiz]
         S2c & S2d & S2e --> S2f[Weiter erst, wenn jedes Handy erledigt ist]
     end
 
     S2 --> S3
     subgraph S3 [3 · Bargeld zählen]
-        S3a[Gezählt eintippen<br/>oder Zählhilfe: Scheine/Münzen] --> S3b[Erst jetzt: erwartet + Differenz]
+        S3a[Erwartet steht da,<br/>Feld ist leer] --> S3b{Differenz?}
+        S3b -- unter 5 € --> S3e[Weiter]
+        S3b -- ab 5 € --> S3c[„Nochmal zählen“ oder „Stimmt so“]
+        S3c -- ab 20 € --> S3d[Kommentar Pflicht] --> S3e
+        S3c -- unter 20 € --> S3e
     end
 
     S3 --> S4
-    subgraph S4 [4 · Tresor und prüfen]
-        S4a[In den Tresor: alles über 85 €<br/>vorausgefüllt, änderbar] --> S4b[Zusammenfassung:<br/>S-POS, gezählt, Differenz, Tresor, Schublade]
+    subgraph S4 [4 · Tresor]
+        S4a[In den Tresor: alles über dem Wechselgeld<br/>vorausgefüllt, änderbar] --> S4b[Zusammenfassung:<br/>S-POS, gezählt, Differenz, Tresor, Schublade]
     end
 
-    S4 --> B[„Kasse jetzt schließen“<br/>cash_book_close wie heute]
-    B --> C([Fertig: „Lege 327,30 € in den Tresor“])
+    S4 --> B[„Lege 327,30 € in den Tresor“<br/>cash_book_close wie bisher]
+    B --> C([Fertig: „Jetzt 327,30 € in den Tresor legen“])
 
     X[✕ / Zurück] -.-> Y{Wirklich abbrechen?<br/>Kasse bleibt offen}
     Y -- nein --> S1
@@ -76,48 +81,59 @@ flowchart TD
 | Heute | Neu |
 |---|---|
 | Langer Bildschirm, Formular irgendwo dazwischen | Ein Schritt pro Bildschirm, großer „Weiter“-Knopf unten |
-| S-POS freiwillig | S-POS Pflicht: Für jedes Handy mit Umsatz muss eine Summe eingetippt werden |
+| S-POS freiwillig | S-POS-Abgleich Pflicht: Für jedes Handy mit Kartenumsatz eine Summe, oder „Handy nicht da“ mit Grund |
 | Offener Verkauf fällt erst am Ende auf (HB548) | Wird in Schritt 1 geprüft, vor dem Zählen |
-| Fahrer-Bargeld nur als Hinweistext | Abhaken pro Fahrer, sonst geht es nicht weiter |
-| Erwartete Summe steht vor dem Zählen da | „Blind“ zählen: Erwartet und Differenz kommen erst nach dem Eintippen |
-| Ein Feld für die Gesamtsumme | Dazu eine Zählhilfe (Scheine × Anzahl), sie rechnet selbst |
+| Fahrer-Bargeld nur als Hinweistext | Pro Fahrer „Abgegeben“ oder „Noch unterwegs“, sonst geht es nicht weiter |
+| Differenz beim Zählen ohne Folgen | Ab 5 € „Nochmal zählen“ oder „Stimmt so“, ab 20 € ein Kommentar |
 | Tresorbetrag als zweites Eingabefeld | Großer vorausgefüllter Betrag; „anderer Betrag“ nur auf Wunsch |
-| Danach nur „Kasse geschlossen.“ | „Lege 327,30 € in den Tresor.“ So weiß jeder, was zu tun ist |
+| Danach nur „Kasse geschlossen.“ | Der Knopf heißt „Lege 327,30 € in den Tresor“. So weiß jeder, was zu tun ist |
 
-## Zu entscheiden (Inhaber)
+## Entschieden (Inhaber)
 
-1. **S-POS Pflicht nur in der App, oder auch in der Datenbank?**
-   Empfehlung: zuerst **nur in der App**. Wenn die Datenbank es verlangt und
-   ein S-POS-Handy leer oder kaputt ist, kann niemand schließen. Der Tag bliebe
-   offen, und das ist schlimmer als ein fehlender Abgleich. Wenn der Dialog
-   sich bewährt, kann `cash_book_close` es später auch verlangen (eine
-   Web-PR mit neuem HB-Code, Ausnahme „Handy nicht da“ mit Grund).
-2. **„Handy nicht da“**: Darf man ein Handy überspringen? Vorschlag: ja, aber
-   nur mit Grund. Die Summe wird dann im Kassensturz nachgetragen
-   (`card_report_add` nimmt bis zu 7 Tage zurück). Der Grund braucht eine
-   Spalte in `card_reports` (Web-PR). Ohne sie gibt es diese Ausnahme erstmal
-   nicht.
-3. **Blind zählen**: Soll die erwartete Summe vor dem Zählen versteckt sein?
-   Empfehlung: ja.
-4. **Erinnerung am Abend**: Ist die Kasse zur Schließzeit noch offen, kommt
-   eine Benachrichtigung mit Knopf, die direkt diesen Dialog öffnet. Das wäre
-   ein eigener Folgeschritt.
-5. **Web (/orders)**: Gleicher Dialog auch dort, oder bleibt das Schließen in
-   der App? Empfehlung: nur die App. Dort sind die S-POS-Handys und der Abgleich.
+- **S-POS-Abgleich ist Pflicht, aber nur in der App.** Die Datenbank prüft ihn
+  nicht (`cash_book_close` bleibt, wie es ist). Pflicht ist er für jedes
+  S-POS-Handy mit Kartenumsatz heute.
+- **„Handy nicht da“** geht, aber nur mit Grund. Der Grund kommt in die
+  Notiz der Zählung; eine neue Spalte braucht es dafür nicht.
+- **Das Feld je Handy** ist nur mit der letzten Eingabe für dieses Handy von
+  heute vorausgefüllt, nie mit dem Betrag der Kasse.
+- **Jede Differenz** wird abgehakt („Differenz gesehen“), ab 20 € mit
+  Kommentar.
+- **Kein blindes Zählen**: Die erwartete Summe steht da, das Feld ist aber
+  leer. Ab 5 € Differenz fragt der Dialog „Nochmal zählen“ oder „Stimmt
+  so“, ab 20 € braucht es einen Kommentar.
+- **Fahrer noch unterwegs**: geht, der Dialog schreibt es selbst in die
+  Notiz der Zählung.
+- **Tresor**: vorausgefüllt mit allem über dem Wechselgeld (was der letzte
+  Abschluss in der Kasse ließ, sonst 85 €), änderbar.
+- **Nach „Wieder öffnen“** läuft der ganze Dialog wieder.
+- **Erinnerung am Abend**: Benachrichtigung, deren Tipp diesen Dialog
+  öffnet, kommt als eigene PR.
+- **Web (/orders)**: Das Schließen bleibt in der App.
 
-## Wie es gebaut würde (nach OK)
+## Wie es gebaut ist
 
-- Keine Datenbankänderung für Punkt 1 („nur App“) und 3. Der Dialog ruft am
-  Ende dasselbe `cash_book_close(id, counted, to_safe)` wie heute. Die
-  Close-ID entsteht beim Öffnen des Dialogs, also bucht ein doppelter Tipp
-  weiterhin nur einmal.
-- `core`: eine kleine Zustandsmaschine `TillCloseWizard` (Schritt, was ihn
-  sperrt, Weiter erlaubt?). Sie nutzt `CounterSales.openSales()`,
-  `CashUp.drivers[].cash`, `CardReconcile` und `Kassenbuch.closeAllowed`,
-  mit JVM-Tests pro Schritt.
+- Keine Datenbankänderung. Am Ende ruft der Dialog dasselbe
+  `cash_book_close(id, counted, to_safe)` wie bisher. Die Close-ID entsteht
+  beim Öffnen des Dialogs, also bucht ein doppelter Tipp weiterhin nur
+  einmal.
+- **Die Notiz**: `cash_book_close` nimmt keine Notiz. Gibt es etwas zu
+  sagen (Fahrer unterwegs, Handy übersprungen, Differenzen, Kommentare),
+  bucht der Dialog direkt davor eine Zählung mit dieser Notiz
+  (`cash_book_add`, Art `count`, derselbe Betrag). Die Zählung des
+  Abschlusses zeigt dann 0,00 € Differenz; die Differenz steht bei der
+  Zählung mit der Notiz im Kassenbuch.
+- `core`: `TillCloseWizard`, eine Zustandsmaschine (Schritt, was ihn sperrt,
+  Weiter erlaubt?, die Notiz), mit JVM-Tests (`TillCloseWizardTest`).
 - `app`: `TillCloseDialog.kt` als `Dialog(usePlatformDefaultWidth = false,
   dismissOnClickOutside = false)` mit `BackHandler` → Abbrechen-Rückfrage.
-  `CloseForm` in `KassenbuchScreen.kt` fällt weg, und „Kasse schließen“
-  öffnet stattdessen den Dialog. Die S-POS-Zeilen kommen aus
-  `CardReconcilePane.kt` (`PhoneLine`, Prüfliste).
-- Strings auf Deutsch und Englisch wie bisher.
+  `CloseForm` in `KassenbuchScreen.kt` ist weg. Prüfliste und Hinweise kommen
+  aus `CardReconcilePane.kt`. Gespeichert wird mit `card_report_add` wie
+  bisher.
+- Strings auf Deutsch und Englisch. „Tagesabgleich S-POS“ / „Card check“
+  heißt jetzt überall „S-POS-Abgleich“ / „S-POS check“.
+
+## Nicht in diesem Schritt
+
+- Eine Zählhilfe (Scheine × Anzahl) aus dem ersten Entwurf.
+- Die Benachrichtigung am Abend (eigene PR).

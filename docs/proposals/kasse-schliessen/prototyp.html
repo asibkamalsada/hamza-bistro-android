@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Kasse schließen – Prototyp</title>
 <!--
-  Clickable mock-up of the proposed "Kasse schließen" dialog
+  Clickable mock-up of the "Kasse schließen" dialog as decided
   (docs/proposals/kasse-schliessen/README.md). Not app code: the numbers are
   made up and nothing is booked. Open it in a browser at phone width.
 -->
@@ -60,11 +60,9 @@
   .result.ok { background: #e3f1e7; color: var(--ok); }
   .result.off { background: #fbe9df; color: var(--warn); }
   .money { font-variant-numeric: tabular-nums; }
+  .entry, .skip { display: flex; flex-direction: column; gap: 6px; }
+  input.note { font: inherit; font-size: 16px; padding: 10px; border: 2px solid var(--line); border-radius: 10px; width: 100%; text-align: left; }
   .huge { font-size: 34px; font-weight: 700; font-variant-numeric: tabular-nums; }
-  .denoms { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-  .denoms label { display: flex; align-items: center; gap: 8px; background: var(--chip); padding: 6px 8px; border-radius: 8px; }
-  .denoms input { width: 64px; font: inherit; padding: 6px; border: 1px solid var(--line); border-radius: 6px; text-align: right; }
-  .denoms b { width: 52px; }
   dl.sum { margin: 0; display: grid; gap: 6px; }
   dl.sum div { display: flex; justify-content: space-between; }
   dl.sum dt, dl.sum dd { margin: 0; }
@@ -73,8 +71,8 @@
   .confirm { position: absolute; inset: 0; background: rgba(0,0,0,.45); display: none; align-items: center; justify-content: center; z-index: 20; padding: 24px; }
   .confirm.open { display: flex; }
   .confirm .card { display: flex; flex-direction: column; gap: 12px; }
-  .done { align-items: center; text-align: center; padding-top: 40px; }
-  .done .icon { width: 72px; height: 72px; font-size: 40px; }
+  .step.done { align-items: center; text-align: center; padding-top: 40px; }
+  .step.done .icon { width: 72px; height: 72px; font-size: 40px; }
   .tap { position: absolute; width: 34px; height: 34px; margin: -17px 0 0 -17px; border-radius: 50%; background: rgba(31,77,58,.35); pointer-events: none; z-index: 99; animation: tap .5s ease-out forwards; }
   @keyframes tap { from { transform: scale(.4); opacity: 1; } to { transform: scale(1.4); opacity: 0; } }
 </style>
@@ -101,66 +99,67 @@
     </div>
 
     <div class="dbody">
-      <!-- 1: what blocks the close -->
+      <!-- 1: open sales and the drivers' cash -->
       <section class="step on" data-step="1">
         <h3>Vor dem Zählen</h3>
         <div class="card check"><span class="icon ok">✓</span><div>Kein Verkauf ist mehr offen.</div></div>
         <div class="card check" id="driverCard"><span class="icon todo" id="driverIcon">!</span>
           <div style="flex:1;display:flex;flex-direction:column;gap:8px">
             <div><b>Fahrer 1</b> hat noch <b class="money">46,50 €</b> Bargeld.</div>
-            <label class="tick"><input type="checkbox" id="driverIn"> Abgegeben, liegt in der Schublade</label>
+            <label class="tick"><input type="radio" name="driver" id="driverIn"> Abgegeben, liegt in der Schublade</label>
+            <label class="tick"><input type="radio" name="driver" id="driverOut"> Noch unterwegs</label>
+            <div class="muted" id="driverOutHint" hidden>Kommt in die Notiz der Zählung. In der Kasse fehlt das Geld dann.</div>
           </div>
         </div>
       </section>
 
-      <!-- 2: S-POS -->
+      <!-- 2: S-POS-Abgleich -->
       <section class="step" data-step="2">
-        <h3>Kartenzahlungen (S-POS)</h3>
+        <h3>S-POS-Abgleich</h3>
         <p class="muted" style="margin:0">Auf jedem S-POS-Handy: <b>Transaktionen</b> öffnen, die Tagessumme (mit Trinkgeld) eintippen.</p>
-        <div class="card field">
+        <div class="card field" data-phone="spos1">
           <div class="row"><b>S-POS 1</b><span class="muted">Kasse: 142,50 €</span></div>
-          <input id="spos1" inputmode="decimal" placeholder="0,00" data-booked="142.50">
-          <div class="result" id="spos1r" hidden></div>
+          <div class="entry"><input id="spos1" inputmode="decimal" placeholder="0,00" data-booked="142.50">
+            <div class="result" id="spos1r" hidden></div>
+            <label class="tick" id="spos1ack" hidden><input type="checkbox" id="spos1ackIn"> Differenz gesehen</label>
+            <input id="spos1note" class="note" placeholder="Woher kommt die Differenz? (ab 20 €)" hidden>
+          </div>
+          <div class="skip" hidden><input id="spos1why" class="note" placeholder="Warum nicht? (kommt in die Notiz der Zählung)"></div>
+          <button class="link toggle">Handy nicht da</button>
         </div>
-        <div class="card field">
+        <div class="card field" data-phone="spos2">
           <div class="row"><b>S-POS 2</b><span class="muted">Kasse: 38,00 €</span></div>
-          <input id="spos2" inputmode="decimal" placeholder="0,00" data-booked="38.00">
-          <div class="result" id="spos2r" hidden></div>
-          <label class="tick" id="spos2ack" hidden><input type="checkbox" id="spos2ackIn"> Differenz gesehen, Chef wird informiert</label>
+          <div class="entry"><input id="spos2" inputmode="decimal" placeholder="0,00" data-booked="38.00">
+            <div class="result" id="spos2r" hidden></div>
+            <label class="tick" id="spos2ack" hidden><input type="checkbox" id="spos2ackIn"> Differenz gesehen</label>
+            <input id="spos2note" class="note" placeholder="Woher kommt die Differenz? (ab 20 €)" hidden>
+          </div>
+          <div class="skip" hidden><input id="spos2why" class="note" placeholder="Warum nicht? (kommt in die Notiz der Zählung)"></div>
+          <button class="link toggle">Handy nicht da</button>
         </div>
-        <button class="link" id="nophone">Ein Handy ist nicht da?</button>
       </section>
 
       <!-- 3: count the drawer -->
       <section class="step" data-step="3">
         <h3>Bargeld zählen</h3>
-        <p class="muted" style="margin:0">Alles in der Schublade zählen, auch die Münzen. Was die Kasse erwartet, steht erst nach dem Eintippen da.</p>
+        <p style="margin:0">Erwartet in der Kasse: <b class="money" id="expected"></b></p>
+        <p class="muted" style="margin:0">Alles in der Schublade zählen, auch die Münzen, und die Summe eintippen.</p>
         <div class="card field">
           <b>Gezählt</b>
           <input id="counted" inputmode="decimal" placeholder="0,00">
           <div class="result" id="countedr" hidden></div>
+          <div class="row" id="recountAsk" hidden><button id="recount">Nochmal zählen</button><button class="filled" id="accept">Stimmt so</button></div>
+          <input id="countNote" class="note" placeholder="Warum die Differenz? (ab 20 €)" hidden>
         </div>
-        <details class="card" id="helper">
-          <summary><b>Zählhilfe</b> <span class="muted">(Scheine und Münzen einzeln)</span></summary>
-          <div class="denoms" style="margin-top:10px">
-            <label><b>50 €</b> × <input data-v="50"></label>
-            <label><b>20 €</b> × <input data-v="20"></label>
-            <label><b>10 €</b> × <input data-v="10"></label>
-            <label><b>5 €</b> × <input data-v="5"></label>
-            <label><b>2 €</b> × <input data-v="2"></label>
-            <label><b>1 €</b> × <input data-v="1"></label>
-            <label><b>Rest</b> <input data-v="r" placeholder="€"></label>
-          </div>
-        </details>
       </section>
 
       <!-- 4: safe and confirm -->
       <section class="step" data-step="4">
-        <h3>In den Tresor</h3>
+        <h3>Tresor</h3>
         <div class="card" style="text-align:center">
           <div class="muted">In den Tresor legen</div>
           <div class="huge" id="safeBig">–</div>
-          <div class="muted">In der Schublade bleiben <b class="money">85,00 €</b> für morgen.</div>
+          <div class="muted">In der Schublade bleiben <b class="money" id="leftSmall">85,00 €</b> für morgen.</div>
           <button class="link" id="otherSafe">Anderen Betrag in den Tresor</button>
           <div class="field" id="otherSafeField" hidden><input id="safeIn" inputmode="decimal"></div>
         </div>
@@ -194,32 +193,40 @@
 
 <script>
 const $ = (s) => document.querySelector(s);
-const EXPECTED = 412.30, FLOAT = 85;
+const EXPECTED = 412.30, FLOAT = 85, RECOUNT = 5, COMMENT = 20;
 const eur = (n) => n.toLocaleString('de-DE', { style: 'currency', currency: 'EUR' });
 const signed = (n) => (n > 0 ? '+' : '') + eur(n);
 const parse = (t) => { const v = Number(String(t).replace(/\s|€/g, '').replace(',', '.')); return t !== '' && isFinite(v) && v >= 0 ? Math.round(v * 100) / 100 : null; };
-let step = 1, safeTyped = false;
+let step = 1, safeTyped = false, accepted = null;
+$('#expected').textContent = eur(EXPECTED);
 
 function show(n) {
   step = n;
   document.querySelectorAll('.step').forEach((s) => s.classList.toggle('on', +s.dataset.step === n));
   document.querySelectorAll('.steps span').forEach((s, i) => s.classList.toggle('done', i < n));
   $('#stepno').textContent = Math.min(n, 4);
-  $('#next').textContent = n === 4 ? 'Kasse jetzt schließen' : n === 5 ? 'Fertig' : 'Weiter';
+  $('#next').textContent = n === 5 ? 'Fertig' : 'Weiter';
   $('#abort').hidden = n === 5;
   if (n === 4) summary();
   update();
 }
 
-function sposState(id) {
-  const input = $('#' + id), r = $('#' + id + 'r');
+const skipped = (id) => !document.querySelector(`[data-phone="${id}"] .skip`).hidden;
+
+// A phone is done: skipped with a reason, or its total typed and any difference ticked off (from 20 € with a comment).
+function phoneDone(id) {
+  if (skipped(id)) return $('#' + id + 'why').value.trim() !== '';
+  const input = $('#' + id), r = $('#' + id + 'r'), ack = $('#' + id + 'ack'), note = $('#' + id + 'note');
   const v = parse(input.value);
-  if (v === null) { r.hidden = true; return null; }
+  if (v === null) { r.hidden = ack.hidden = note.hidden = true; return false; }
   const diff = Math.round((v - Number(input.dataset.booked)) * 100) / 100;
   r.hidden = false;
   r.className = 'result ' + (diff === 0 ? 'ok' : 'off');
-  r.textContent = diff === 0 ? '✓ Stimmt mit der Kasse' : `Differenz ${signed(diff)} – in S-POS unter Transaktionen nachsehen`;
-  return diff;
+  r.textContent = diff === 0 ? '✓ stimmt' : `Differenz ${signed(diff)} – in S-POS unter Transaktionen nachsehen`;
+  ack.hidden = diff === 0;
+  note.hidden = Math.abs(diff) < COMMENT;
+  if (diff === 0) return true;
+  return $('#' + id + 'ackIn').checked && (Math.abs(diff) < COMMENT || note.value.trim() !== '');
 }
 
 function counted() { return parse($('#counted').value); }
@@ -232,37 +239,48 @@ function toSafe() {
 function update() {
   let ok = false;
   if (step === 1) {
-    ok = $('#driverIn').checked;
+    ok = $('#driverIn').checked || $('#driverOut').checked;
+    $('#driverOutHint').hidden = !$('#driverOut').checked;
     $('#driverIcon').className = 'icon ' + (ok ? 'ok' : 'todo');
     $('#driverIcon').textContent = ok ? '✓' : '!';
   } else if (step === 2) {
-    const d1 = sposState('spos1'), d2 = sposState('spos2');
-    $('#spos2ack').hidden = d2 === null || d2 === 0;
-    // Every phone has a total; a difference must be acknowledged (only phone 2 shows it here).
-    ok = d1 !== null && d2 !== null && (d2 === 0 || $('#spos2ackIn').checked);
+    const a = phoneDone('spos1'), b = phoneDone('spos2');
+    ok = a && b;
   } else if (step === 3) {
     const c = counted(), r = $('#countedr');
+    $('#recountAsk').hidden = $('#countNote').hidden = true;
     if (c === null) r.hidden = true;
     else {
       const diff = Math.round((c - EXPECTED) * 100) / 100;
       r.hidden = false;
-      r.className = 'result ' + (diff === 0 ? 'ok' : 'off');
-      r.textContent = diff === 0 ? `✓ Stimmt genau (erwartet ${eur(EXPECTED)})` : `Erwartet ${eur(EXPECTED)} · Differenz ${signed(diff)}`;
+      r.className = 'result ' + (Math.abs(diff) < RECOUNT ? 'ok' : 'off');
+      r.textContent = diff === 0 ? '✓ Stimmt genau' : `Differenz ${signed(diff)}`;
+      const ask = Math.abs(diff) >= RECOUNT && accepted !== c;
+      $('#recountAsk').hidden = !ask;
+      $('#countNote').hidden = Math.abs(diff) < COMMENT;
+      ok = !ask && (Math.abs(diff) < COMMENT || $('#countNote').value.trim() !== '');
     }
-    ok = c !== null;
   } else if (step === 4) {
     const s = toSafe(), c = counted();
     $('#safeBig').textContent = s === null ? '–' : eur(s);
+    if (s !== null) $('#leftSmall').textContent = eur(Math.round((c - s) * 100) / 100);
     ok = s !== null && s <= c;
+    $('#next').textContent = s ? `Lege ${eur(s)} in den Tresor` : 'Kasse schließen';
   } else ok = true;
   $('#next').disabled = !ok;
+}
+
+function phoneLine(id, name) {
+  if (skipped(id)) return `<div><dt>${name}</dt><dd>nicht abgeglichen</dd></div>`;
+  const diff = Math.round((parse($('#' + id).value) - Number($('#' + id).dataset.booked)) * 100) / 100;
+  return `<div><dt>${name}</dt><dd>${diff === 0 ? '✓ stimmt' : 'Differenz ' + signed(diff)}</dd></div>`;
 }
 
 function summary() {
   const c = counted(), s = toSafe();
   $('#summary').innerHTML = `
-    <div><dt>S-POS 1</dt><dd>✓ stimmt</dd></div>
-    <div><dt>S-POS 2</dt><dd>${signed(Math.round((parse($('#spos2').value) - 38) * 100) / 100)}</dd></div>
+    ${phoneLine('spos1', 'S-POS 1')}
+    ${phoneLine('spos2', 'S-POS 2')}
     <div><dt>Gezählt</dt><dd class="money">${eur(c)}</dd></div>
     <div><dt>Differenz Bargeld</dt><dd class="money">${signed(Math.round((c - EXPECTED) * 100) / 100)}</dd></div>
     <div><dt>In den Tresor</dt><dd class="money">${eur(s)}</dd></div>
@@ -272,7 +290,7 @@ function summary() {
 $('#start').onclick = () => { $('#dialog').classList.add('open'); show(1); };
 $('#next').onclick = () => {
   if (step === 4) {
-    $('#doneText').innerHTML = `Lege <b>${eur(toSafe())}</b> in den Tresor.`;
+    $('#doneText').innerHTML = `Jetzt <b>${eur(toSafe())}</b> in den Tresor legen.`;
     return show(5);
   }
   if (step === 5) {
@@ -286,14 +304,13 @@ $('#abort').onclick = () => $('#confirm').classList.add('open');
 $('#stay').onclick = () => $('#confirm').classList.remove('open');
 $('#leave').onclick = () => { $('#confirm').classList.remove('open'); $('#dialog').classList.remove('open'); };
 $('#otherSafe').onclick = () => { safeTyped = true; $('#otherSafeField').hidden = false; $('#safeIn').value = String(toSafe() ?? '').replace('.', ','); $('#safeIn').focus(); };
-$('#nophone').onclick = () => alert('Vorschlag: „Handy nicht da“ + Grund. Die Summe wird am nächsten Tag im Kassensturz nachgetragen; das Schließen geht weiter.');
-document.querySelectorAll('.denoms input').forEach((i) => i.oninput = () => {
-  let sum = 0;
-  document.querySelectorAll('.denoms input').forEach((d) => {
-    const v = parse(d.value) ?? 0;
-    sum += d.dataset.v === 'r' ? v : v * Number(d.dataset.v);
-  });
-  $('#counted').value = sum.toFixed(2).replace('.', ',');
+$('#recount').onclick = () => { $('#counted').value = ''; accepted = null; $('#counted').focus(); update(); };
+$('#accept').onclick = () => { accepted = counted(); update(); };
+document.querySelectorAll('.toggle').forEach((b) => b.onclick = () => {
+  const card = b.closest('[data-phone]'), skip = card.querySelector('.skip'), entry = card.querySelector('.entry');
+  const now = skip.hidden;
+  skip.hidden = !now; entry.hidden = now;
+  b.textContent = now ? 'Doch abgleichen' : 'Handy nicht da';
   update();
 });
 document.addEventListener('input', update);
