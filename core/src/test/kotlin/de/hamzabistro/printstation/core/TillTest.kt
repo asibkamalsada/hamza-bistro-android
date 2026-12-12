@@ -105,6 +105,20 @@ private class FakeTill : CounterBackend {
     }
 
     override suspend fun openSales(): List<CounterSale> = call("list") { sales.values.filter { it.stateName == "open" } }
+
+    /** Whether this device has moved on since the sale was paid (HB564). */
+    var tooLate = false
+
+    override suspend fun addTip(id: String, sale: String, amount: Double, cardTerminal: Int?): TipAddition =
+        call("tip $id $sale $amount" + (cardTerminal?.let { " on $it" } ?: "")) {
+            val paid = sale(sale)
+            if (paid.stateName != "paid" || paid.paymentMethod != "card") refuse(CounterError.TIP_SALE)
+            if (tooLate) refuse(CounterError.TIP_LATE)
+            paid.tipAdditions.firstOrNull { it.id == id }
+                ?: TipAddition(id, number++, amount, cardTerminal ?: paid.cardTerminalId).also {
+                    sales[sale] = paid.copy(tipAdditions = paid.tipAdditions + it)
+                }
+        }
 }
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -353,6 +367,57 @@ class TillTest {
         assertEquals(TillStep.DONE, now.step)
         assertEquals(1.5, now.sale!!.tip)
         assertEquals("pay s-1 card on 2 tip 1.5", fake.calls.last())
+    }
+
+    @Test
+    fun `a tip added after the card is its own booking, on the finished sale, and read back`() = runTest {
+        rungUp()
+        till.chooseCard()
+        till.cardPaid(CardTerminal(2, "S-POS 2"), 1.5)
+        till.addTip(2.0, CardTerminal(3, "S-POS 3"))
+        assertEquals(TillStep.DONE, now.step)
+        assertEquals(listOf("tip s-2 s-1 2.0 on 3", "get s-1"), fake.calls.takeLast(2))
+        assertEquals(listOf(2.0), now.sale!!.tipAdditions.map { it.amount })
+        assertEquals(1.5, now.sale!!.tip)
+        assertEquals(3.5, TipPicker.given(now.sale!!))
+        // The next one is another Nachtrag.
+        till.addTip(1.0)
+        assertEquals("tip s-3 s-1 1.0", fake.calls[fake.calls.size - 2])
+        assertEquals(2, now.sale!!.tipAdditions.size)
+    }
+
+    @Test
+    fun `a Nachtrag whose answer was lost is sent again with the same id, never twice`() = runTest {
+        rungUp()
+        till.chooseCard()
+        till.cardPaid()
+        fake.fail = IOException("gone")
+        fake.lost = true
+        till.addTip(2.0)
+        assertEquals(TillProblem.Offline(unsure = true), now.problem)
+        till.addTip(2.0)
+        assertEquals(listOf("tip s-2 s-1 2.0", "tip s-2 s-1 2.0"), fake.calls.filter { it.startsWith("tip") })
+        assertEquals(1, now.sale!!.tipAdditions.size)
+    }
+
+    @Test
+    fun `no Nachtrag on a cash sale, before the payment, or once the device moved on`() = runTest {
+        rungUp()
+        till.addTip(2.0)
+        till.chooseCash()
+        till.cashPaid()
+        till.addTip(2.0)
+        assertTrue(fake.calls.none { it.startsWith("tip") })
+        till.next()
+        rungUp()
+        till.chooseCard()
+        till.cardPaid()
+        fake.tooLate = true
+        till.addTip(2.0)
+        assertEquals(TillProblem.Refused(CounterError.TIP_LATE), now.problem)
+        assertEquals(TillStep.DONE, now.step)
+        assertEquals(CounterError.KEY_REUSED, CounterError.of("HB562"))
+        assertEquals(CounterError.TIP_SALE, CounterError.of("HB563"))
     }
 
     @Test

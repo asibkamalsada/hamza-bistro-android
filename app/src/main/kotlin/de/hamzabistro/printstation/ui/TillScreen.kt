@@ -147,6 +147,9 @@ interface TillActions {
 
     fun cardDeclined()
 
+    /** "Trinkgeld nachtragen" on the finished card sale, on [terminal] (null: the sale's phone). */
+    fun addTip(amount: Double, terminal: CardTerminal?) {}
+
     fun back()
 
     fun abort()
@@ -372,6 +375,8 @@ class TillViewModel(application: Application) : AndroidViewModel(application), T
 
     override fun cardDeclined() = step { till.cardDeclined() }
 
+    override fun addTip(amount: Double, terminal: CardTerminal?) = step { till.addTip(amount, terminal) }
+
     override fun back() = step { till.back() }
 
     override fun abort() = step { till.abort() }
@@ -589,6 +594,8 @@ internal fun tillProblemText(context: Context, problem: TillProblem): String =
                     CounterError.STAFF_MEAL -> R.string.till_staff_meal_refused
                     CounterError.NOT_OPEN -> R.string.till_not_open
                     CounterError.CLOSED -> R.string.till_closed
+                    CounterError.TIP_SALE -> R.string.till_tip_sale
+                    CounterError.TIP_LATE -> R.string.till_tip_late
                 }
             )
     }

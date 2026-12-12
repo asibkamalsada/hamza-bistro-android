@@ -8,6 +8,7 @@ import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasAnyDescendant
@@ -191,8 +192,8 @@ class TillLayoutTest(private val device: TillDevice) {
     fun theCardsAmountAndAnswersShow() {
         show(f.at(TillStep.CARD))
         assertWhole(hasText("27,50", substring = true) and hasSetTextAction().not(), "amount")
-        // What S-POS charged is on the page, filled with the bill: no second question after "Karte bezahlt".
-        assertWhole(hasText("In S-POS abgebucht", substring = true) and hasSetTextAction(), "charged")
+        // The tip at a tap (#141): round totals and +1/+2 on the page, any amount a tap further.
+        for (text in listOf("28 €", "30 €", "+1 €", "+2 €", "Anderer Betrag")) assertWhole(hasText(text) and hasClickAction(), text)
         for (text in listOf("Abgelehnt", "Karte bezahlt")) assertWhole(hasText(text, substring = true) and hasClickAction(), text)
     }
 
@@ -209,11 +210,20 @@ class TillLayoutTest(private val device: TillDevice) {
         compose.onNode(hasText("Karte bezahlt", substring = true) and hasClickAction()).performClick()
         compose.waitForIdle()
         assertEquals(listOf<Double?>(null), paid)
-        compose.onNode(hasSetTextAction()).performScrollTo().performTextReplacement("30,00")
+        // "30 €" for 27,50: 2,50 tip; "+1 €" on top of it.
+        compose.onNode(hasText("30 €") and hasClickAction()).performScrollTo().performClick()
         compose.onNode(hasText("Karte bezahlt", substring = true) and hasClickAction()).performClick()
         compose.waitForIdle()
-        assertEquals(listOf(null, 2.5), paid)
-        // Less than the bill is not booked.
+        compose.onNode(hasText("+1 €") and hasClickAction()).performScrollTo().performClick()
+        compose.onNode(hasText("Karte bezahlt", substring = true) and hasClickAction()).performClick()
+        compose.waitForIdle()
+        assertEquals(listOf(null, 2.5, 3.5), paid)
+        // Any amount: the field; less than the bill is not booked.
+        compose.onNode(hasText("Anderer Betrag") and hasClickAction()).performScrollTo().performClick()
+        compose.onNode(hasSetTextAction()).performScrollTo().performTextReplacement("31,20")
+        compose.onNode(hasText("Karte bezahlt", substring = true) and hasClickAction()).performClick()
+        compose.waitForIdle()
+        assertEquals(listOf(null, 2.5, 3.5, 3.7), paid)
         compose.onNode(hasSetTextAction()).performScrollTo().performTextReplacement("20")
         compose.onNode(hasText("Karte bezahlt", substring = true) and hasClickAction()).assertIsNotEnabled()
     }
@@ -231,6 +241,30 @@ class TillLayoutTest(private val device: TillDevice) {
         show(f.done(CounterReceipt("0123456789abcdef0123456789abcdef", "signed")))
         assertWhole(hasText("Nächster Verkauf", substring = true) and hasClickAction(), "next")
         if (!device.phone) assertWhole(hasContentDescription("QR-Code des Belegs"), "QR")
+    }
+
+    @Test
+    fun aTipAddedAfterTheCardIsBookedFromTheFinishedSale() {
+        val added = mutableListOf<Double>()
+        val model =
+            object : NoTill() {
+                override fun addTip(amount: Double, terminal: CardTerminal?) {
+                    added += amount
+                }
+            }
+        val card = f.done(CounterReceipt("0123456789abcdef0123456789abcdef", "signed"), method = "card")
+        compose.setScreen { TillContent(card, f.view, f.photos, model, onBack = {}, navigation = { MenuButton(0, onClick = {}) }) }
+        compose.onNode(hasText("Trinkgeld nachtragen") and hasClickAction()).performScrollTo().performClick()
+        compose.onNode(hasText("+2 €") and hasClickAction()).performClick()
+        compose.onNode(hasText("In S-POS gebucht") and hasClickAction()).performClick()
+        compose.waitForIdle()
+        assertEquals(listOf(2.0), added)
+    }
+
+    @Test
+    fun aCashSaleHasNoTipToAdd() {
+        show(f.done(null))
+        compose.onAllNodes(hasText("Trinkgeld nachtragen")).assertCountEquals(0)
     }
 
     @Test

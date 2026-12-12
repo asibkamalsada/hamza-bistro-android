@@ -76,7 +76,7 @@ the app logs it.
   and takings (`History`), the Kassensturz (`CashUp`), the Auswertung (`Report`, `Growth`), the Kassen-Nachschau (`Nachschau`), the Kassenbuch (`Kassenbuch`) and its evening close (`TillCloseWizard`, the reminder `TillCloseReminders`), the Kassenausfall (`Kassenausfall`), opening and closing the shop, closures and the
   week (`ShopHours`, `SupabaseShopBackend`), the menu, choices and
   ingredients and editing them (`Menu`, `MenuEditing`, `Allergens`, `DrinkVolume`, `PhotoCrop`),
-  phone and walk-in orders (`PhoneOrder`), what the Kasse shows first (`Bestsellers`), the caller's number and the
+  phone and walk-in orders (`PhoneOrder`), what the Kasse shows first (`Bestsellers`), the card tip and the Trinkgeld-Nachtrag (`TipPicker`), the caller's number and the
   address by SMS (`IncomingCalls`, `AddressRequests`), who hears about orders, the print
   stations and the address check (`Devices`), the alarm's rules
   (`AlarmPolicy`), Realtime (`OrdersRealtime`), printing
