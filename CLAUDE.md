@@ -45,7 +45,7 @@ functions live in [hamza-bistro-web](https://github.com/asibkamalsada/hamza-bist
 
 - If there is no Android SDK (no `ANDROID_HOME`, no `local.properties`),
   only `:core:check` runs. App-module code is then uncompiled until CI builds
-  the pushed branch. Say so plainly, and write app code conservatively.
+  the branch, which it does only once its pull request is open. Say so plainly, and write app code conservatively.
 - Never run two Gradle builds in one checkout at once: it can poison the
   build cache ("Unresolved reference" everywhere); `--rerun-tasks` repairs it.
 - `FilePrintLogTest > remembers across restarts` fails on Windows (file

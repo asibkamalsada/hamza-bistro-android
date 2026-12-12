@@ -1,5 +1,7 @@
-# Tests the core and the app, lints the app and builds the debug and release APKs on
-# every push and pull request. With the release key in the repository's
+# Tests the core and the app, lints the app and builds the debug and release APKs
+# for every pull request and every push to main. A branch builds once its pull
+# request is open: a push to it alone builds nothing, so no commit is built
+# twice (as a push and as the pull request). With the release key in the repository's
 # secrets, a push to main (a merged pull request included) signs the release
 # APK and publishes it as a GitHub release, to install on the tablet.
 #
@@ -13,6 +15,7 @@ name: Android
 
 on:
   push:
+    branches: [main]
   pull_request:
 
 permissions:
