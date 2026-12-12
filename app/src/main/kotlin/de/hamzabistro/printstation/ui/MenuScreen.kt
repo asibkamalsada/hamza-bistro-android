@@ -779,8 +779,9 @@ class MenuViewModel(application: Application) : AndroidViewModel(application) {
     // Angebote
     // -------------------------------------------------------------------
 
+    /** A blank form for another deal on [day]. The same target again changes its amount. */
     fun startDeal(day: Int) =
-        _state.update { s -> closeForms(s).copy(dealForm = DealForm.of(day, s.deals.find { it.day == day }), error = null, saved = null) }
+        _state.update { s -> closeForms(s).copy(dealForm = DealForm.of(day, null), error = null, saved = null) }
 
     fun updateDealForm(change: (DealForm) -> DealForm) = _state.update { it.copy(dealForm = it.dealForm?.let(change)) }
 
@@ -791,18 +792,18 @@ class MenuViewModel(application: Application) : AndroidViewModel(application) {
         write(
             "w${form.day}",
             block = {
-                menu.setDeal(form.day, discount, form.categoryId, form.itemId)
+                menu.addDeal(form.day, discount, form.categoryId, form.itemId)
                 val deals = menu.deals()
                 _state.update { it.copy(deals = deals) }
             },
         ) { s -> s.copy(dealForm = null) }
     }
 
-    fun clearDeal(day: Int) =
+    fun removeDeal(deal: MenuDeal) =
         write(
-            "w$day",
+            "d${deal.id}",
             block = {
-                menu.clearDeal(day)
+                menu.removeDeal(deal.id)
                 val deals = menu.deals()
                 _state.update { it.copy(deals = deals) }
             },

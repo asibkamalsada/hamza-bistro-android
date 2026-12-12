@@ -323,14 +323,17 @@ interface MenuBackend {
     /** Every category in this order, once each. */
     suspend fun reorderCategories(ids: List<Long>)
 
-    /** The week's deals, a row for each day that has one. */
+    /** The week's deals, every one, in day order. A day may have several. */
     suspend fun deals(): List<MenuDeal>
 
-    /** That day's deal: one dish when [itemId] is given, else the whole [categoryId]. */
-    suspend fun setDeal(day: Int, discount: Double, categoryId: Long?, itemId: Long?)
+    /**
+     * Adds a deal to that day: one dish when [itemId] is given, else the whole
+     * [categoryId]. The same target again changes its amount.
+     */
+    suspend fun addDeal(day: Int, discount: Double, categoryId: Long?, itemId: Long?)
 
-    /** No deal that day. */
-    suspend fun clearDeal(day: Int)
+    /** Takes that one deal away; the day's others stay. */
+    suspend fun removeDeal(id: Long)
 }
 
 /** [MenuBackend] over PostgREST and Storage, as the signed-in account. */
@@ -780,16 +783,16 @@ class SupabaseMenuBackend internal constructor(private val rest: SupabaseRest) :
 
     override suspend fun deals(): List<MenuDeal> =
         select("menu_deals", DealRow.serializer()) {
-            addQueryParameter("select", "day_of_week,category_id,item_id,discount")
-            addQueryParameter("order", "day_of_week")
-        }.map { MenuDeal(it.day, it.categoryId, it.itemId, it.discount) }
+            addQueryParameter("select", "id,day_of_week,category_id,item_id,discount")
+            addQueryParameter("order", "day_of_week,id")
+        }.map { MenuDeal(it.day, it.categoryId, it.itemId, it.discount, it.id) }
 
-    override suspend fun setDeal(day: Int, discount: Double, categoryId: Long?, itemId: Long?) {
-        staff("set_menu_deal", MenuEdits.deal(day, discount, categoryId, itemId))
+    override suspend fun addDeal(day: Int, discount: Double, categoryId: Long?, itemId: Long?) {
+        staff("add_menu_deal", MenuEdits.deal(day, discount, categoryId, itemId))
     }
 
-    override suspend fun clearDeal(day: Int) {
-        staff("clear_menu_deal", buildJsonObject { put("p_day", day) })
+    override suspend fun removeDeal(id: Long) {
+        staff("remove_menu_deal", buildJsonObject { put("p_id", id) })
     }
 
     /** A staff function, with its HB45x refusals said as a [MenuEditException]. */
@@ -915,6 +918,7 @@ class SupabaseMenuBackend internal constructor(private val rest: SupabaseRest) :
 
     @Serializable
     private class DealRow(
+        val id: Long,
         @SerialName("day_of_week") val day: Int,
         @SerialName("category_id") val categoryId: Long,
         @SerialName("item_id") val itemId: Long? = null,

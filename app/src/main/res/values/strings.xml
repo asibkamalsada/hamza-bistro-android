@@ -836,13 +836,14 @@
         <item quantity="one">%1$d dish</item>
         <item quantity="other">%1$d dishes</item>
     </plurals>
-    <string name="menu_deals_intro">One deal per weekday: a whole category or one dish, so much cheaper. The discount never goes below a deposit.</string>
+    <string name="menu_deals_intro">Any number of deals per weekday: a whole category or one dish, so much cheaper. Where more than one reaches the same dish, the largest counts, never both. The discount never goes below a deposit.</string>
     <string name="menu_deal_none">No deal</string>
     <string name="menu_deal_what">The whole category, or one dish</string>
     <string name="menu_deal_whole_category">Whole category</string>
     <string name="menu_deal_discount">Discount (€)</string>
-    <string name="menu_deal_discount_hint">Taken off each dish, e.g. 1,00.</string>
-    <string name="menu_deal_clear">No deal this day</string>
+    <string name="menu_deal_discount_hint">Taken off each dish, e.g. 1,00. Entering the same dish again changes its amount.</string>
+    <string name="menu_deal_add">Add a deal</string>
+    <string name="menu_deal_remove">Remove</string>
     <string name="menu_error_not_found">Not found. Somebody may have changed it meanwhile; reload.</string>
     <string name="menu_error_name_taken">Name already taken</string>
     <string name="menu_error_value">Value not allowed: %1$s</string>

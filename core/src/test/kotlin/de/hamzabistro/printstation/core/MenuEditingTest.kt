@@ -317,12 +317,16 @@ class MenuEditingTest {
         test.routes(
             mapOf(
                 "/rest/v1/menu_categories" to """[{"id":2,"name":"Döner","image_url":"https://x/d.webp","sort_order":10},{"id":1,"name":"Getränke","image_url":null}]""",
-                "/rest/v1/menu_deals" to """[{"day_of_week":1,"category_id":2,"item_id":null,"discount":1},{"day_of_week":3,"category_id":2,"item_id":4,"discount":1.5}]""",
+                "/rest/v1/menu_deals" to """[{"id":11,"day_of_week":1,"category_id":2,"item_id":null,"discount":1},{"id":12,"day_of_week":3,"category_id":2,"item_id":4,"discount":1.5},{"id":13,"day_of_week":3,"category_id":5,"item_id":null,"discount":0.5}]""",
             )
         )
 
         assertEquals(listOf(MenuCategory(2, "Döner", "https://x/d.webp", 10), MenuCategory(1, "Getränke", "", 0)), backend.categories())
-        assertEquals(listOf(MenuDeal(1, 2, null, 1.0), MenuDeal(3, 2, 4, 1.5)), backend.deals())
+        // A day with two deals lists both, each with its own id.
+        assertEquals(
+            listOf(MenuDeal(1, 2, null, 1.0, 11), MenuDeal(3, 2, 4, 1.5, 12), MenuDeal(3, 5, null, 0.5, 13)),
+            backend.deals(),
+        )
     }
 
     @Test
@@ -335,9 +339,9 @@ class MenuEditingTest {
         backend.updateCategory(9, "Bowls & Salate", null)
         backend.updateCategory(9, null, "")
         backend.reorderCategories(listOf(9, 2, 1))
-        backend.setDeal(1, 1.0, 2, null)
-        backend.setDeal(3, 1.5, 2, 4)
-        backend.clearDeal(3)
+        backend.addDeal(1, 1.0, 2, null)
+        backend.addDeal(3, 1.5, 2, 4)
+        backend.removeDeal(12)
 
         assertEquals(
             listOf(
@@ -345,10 +349,10 @@ class MenuEditingTest {
                 "/rest/v1/rpc/update_menu_category" to """{"p_category_id":9,"p_name":"Bowls & Salate","p_image_url":null}""",
                 "/rest/v1/rpc/update_menu_category" to """{"p_category_id":9,"p_name":null,"p_image_url":""}""",
                 "/rest/v1/rpc/reorder_menu_categories" to """{"p_category_ids":[9,2,1]}""",
-                "/rest/v1/rpc/set_menu_deal" to """{"p_day":1,"p_discount":1.0,"p_category_id":2,"p_item_id":null}""",
+                "/rest/v1/rpc/add_menu_deal" to """{"p_day":1,"p_discount":1.0,"p_category_id":2,"p_item_id":null}""",
                 // One dish: the database fills in its category.
-                "/rest/v1/rpc/set_menu_deal" to """{"p_day":3,"p_discount":1.5,"p_category_id":null,"p_item_id":4}""",
-                "/rest/v1/rpc/clear_menu_deal" to """{"p_day":3}""",
+                "/rest/v1/rpc/add_menu_deal" to """{"p_day":3,"p_discount":1.5,"p_category_id":null,"p_item_id":4}""",
+                "/rest/v1/rpc/remove_menu_deal" to """{"p_id":12}""",
             ),
             sent(),
         )
